@@ -195,7 +195,7 @@ input[type=range]{width:100%;padding:0;accent-color:var(--acc)}
 <div id="ctrls"><h2>Controls</h2><table>
 <tr><td>W A S D</td><td>Move</td></tr><tr><td>Double-tap W</td><td>Sprint</td></tr>
 <tr><td>Space</td><td>Jump · hold breath when scoped</td></tr><tr><td>Z / Left Ctrl</td><td>Crouch</td></tr><tr><td>Sprint + Z</td><td>Slide</td></tr>
-<tr><td>Q / E</td><td>Lean left / right</td></tr><tr><td>Shift (or T)</td><td>Scope in / out</td></tr><tr><td>Right-click (hold)</td><td>Scope (also works)</td></tr><tr><td>Left-click</td><td>Fire</td></tr>
+<tr><td>Q / E</td><td>Lean left / right (stays until W, Q or E)</td></tr><tr><td>Shift (or T)</td><td>Scope in / out</td></tr><tr><td>Right-click (hold)</td><td>Scope (also works)</td></tr><tr><td>Left-click</td><td>Fire</td></tr>
 <tr><td>Esc</td><td>Pause</td></tr><tr><td>C</td><td>Show / hide this</td></tr></table></div>
 <div class="ov" id="gate" style="z-index:50;background:#0b0d10">
   <div class="card" style="text-align:center;width:min(520px,100%)">
@@ -568,14 +568,14 @@ function eyePos(){return new THREE.Vector3(P.x+Math.cos(P.yaw)*P.lean*.5,P.y+eye
 function applyEvent(e){EV=e&&EVENTS[e]?e:null;scene.fog.near=EV==='fog'?6:70;scene.fog.far=EV==='fog'?42:200;
   for(const g of soldiers)for(const p of g.userData.parts)if(p.userData.head)p.scale.setScalar(EV==='bighead'?2.3:1);
   const el=$('evt');if(EV){el.style.display='block';el.textContent='EVENT: '+EVENTS[EV].n}else el.style.display='none'}
-const SLIDE=.8;let sprintOn=false,lastWDown=0,slideT=0,slideCd=0,slideDx=0,slideDz=0,ckPrev=false,lastSprint=false,lastMx=0,lastMz=-1,slideRoll=0,sprK=0,slK=0,fpsN=0,fpsT=0;
+const SLIDE=.8;let sprintOn=false,lastWDown=0,slideT=0,slideCd=0,slideDx=0,slideDz=0,ckPrev=false,lastSprint=false,lastMx=0,lastMz=-1,slideRoll=0,sprK=0,slK=0,fpsN=0,fpsT=0,leanLatch=0,carryK=0;
 let mode=null,state='menu',boltT=0,keys={},between=0,locked=false,scores={},kills={},aimHeld=false,ads=0,wasScoped=false,recoil=0,breath=1,eyeH=1.62,stepAcc=0,countT=0,lastBeep=0,streak=0,killerPos=null,menuA=0;
 const ray=new THREE.Raycaster();
 function banner(t,c){$('banner').textContent=t;$('banner').style.color=c||'#fff'}
 function flashHit(){$('hit').style.opacity=1;setTimeout(()=>$('hit').style.opacity=0,500)}
 function lock(){try{const p=cv.requestPointerLock();if(p&&p.catch)p.catch(()=>{})}catch(e){}}
 function beginPlay(){paintGun();show(null);$('hud').style.display='block';$('result').innerHTML='';$('kf').innerHTML='';streak=0;lock()}
-function startCount(){slideT=0;state='count';newStudy();countT=3;lastBeep=4;killerPos=null;P.vy=0;P.lean=0;dblShot=0;boltMax=BOLT;
+function startCount(){slideT=0;leanLatch=0;state='count';newStudy();countT=3;lastBeep=4;killerPos=null;P.vy=0;P.lean=0;dblShot=0;boltMax=BOLT;
   banner(EV?'EVENT: '+EVENTS[EV].n:'','#ffd24a')}
 function roundIntro(chg){const t=[EV?EVENTS[EV].d:'',chg?'MAP: '+MP.n.toUpperCase():''].filter(Boolean).join('  ·  ');if(t)sub2(t,EV?'#fff':'#ffd24a',3.2)}
 function award(xp,coins){const L0=lvl(save.stats.xp);save.stats.xp+=xp;save.coins+=coins;if(lvl(save.stats.xp)>L0){sub2('LEVEL UP!  LV '+lvl(save.stats.xp),'#7fd6ff');sfx('lvl')}store()}
@@ -617,6 +617,8 @@ addEventListener('mousemove',e=>{if(!locked||!P.alive)return;const k=.0022*save.
 addEventListener('keydown',e=>{keys[e.code]=true;
   if(studyKey(e))return;
   if((e.code==='ShiftLeft'||e.code==='ShiftRight'||e.code==='KeyT')&&!e.repeat&&locked&&state!=='menu'&&P.alive)aimHeld=!aimHeld;
+  // Q/E lean stays on until you press W, Q or E again (same key = stand straight, other key = switch side)
+  if(!e.repeat&&locked&&state!=='menu'){if(e.code==='KeyE')leanLatch=leanLatch===1?0:1;else if(e.code==='KeyQ')leanLatch=leanLatch===-1?0:-1;else if(e.code==='KeyW')leanLatch=0}
   if(e.code==='KeyW'&&!e.repeat){const n=performance.now();if(n-lastWDown<300)sprintOn=true;lastWDown=n}
   if(e.code==='Space'&&locked){e.preventDefault();if(state==='play'&&P.alive&&P.ground&&ads<.92&&(!P.crouch||slideT>0)){slideT=0;P.vy=5.6;P.ground=false;sfx('jump')}}});
 addEventListener('keyup',e=>{keys[e.code]=false;if(e.code==='KeyW')sprintOn=false});
@@ -646,14 +648,14 @@ function explode(p){puff(p,'#ff9a3a',34,7);puff(p,'#555555',20,3);const s=new TH
 function fire(){
   const sp=spread(),s=skin(),tc=shotCol(s.id);
   if(EV==='double'&&!dblShot){dblShot=1;boltT=boltMax=.22}else{dblShot=0;boltT=boltMax=EV==='rapid'?.32:BOLT;if(boltMax>1)sfx('bolt')}
-  recoil+=ads>.9?.05:.07;sfx('shot',1);
+  carryK=0;recoil+=ads>.9?.05:.07;sfx('shot',1);
   flash.material.color.set(tc||'#ffffff');flashL.color.set(tc||'#ffb050');
   flash.visible=true;flash.material.rotation=Math.random()*6;flashL.intensity=4;setTimeout(()=>{flash.visible=false},50);
   cam.updateMatrixWorld();const o=cam.getWorldPosition(new THREE.Vector3());
   const dir=new THREE.Vector3((Math.random()-.5)*2*sp,(Math.random()-.5)*2*sp,-1).normalize().applyQuaternion(cam.quaternion);
   ray.set(o,dir);ray.far=500;const hits=ray.intersectObjects([...cover,ground,...targets()]);
   const from=flash.getWorldPosition(new THREE.Vector3()),to=hits[0]?hits[0].point:o.clone().addScaledVector(dir,400);
-  tracer(ads>.9?o.clone().addScaledVector(dir,2).add(new THREE.Vector3(0,-.05,0)):from,to,tc||'#ffe9a8');
+  tracer(ads>.9||carryK>.25?o.clone().addScaledVector(dir,2).add(new THREE.Vector3(0,-.05,0)):from,to,tc||'#ffe9a8');
   const h=hits[0];let pid=h&&h.object.userData.pid,hs=!!(h&&h.object.userData.head);
   if(h&&!pid){puff(h.point,MAPK==='snow'?'#ffffff':MP.gr[2],14,3);setTimeout(()=>sfx('impact',.6),Math.min(400,h.distance*2));
     if(EV==='explosive'){explode(h.point);const t=nearTarget(h.point,2.4);if(t){pid=t;hs=false;hitMarker(false);sfx('hit')}}}
@@ -923,7 +925,7 @@ function loop(now){
       const l=Math.hypot(mx,mz);if(l){lastMx=mx/l;lastMz=mz/l;mx=mx/l*spd*dt;mz=mz/l*spd*dt;if(!blocked(P.x+mx,P.z,P.y))P.x+=mx;if(!blocked(P.x,P.z+mz,P.y))P.z+=mz;
         if(P.ground){stepAcc+=spd*dt;if(stepAcc>(sprint?2.7:2.1)){stepAcc=0;sfx('step',P.crouch?.35:sprint?1.2:.8)}}}}
     // Q/E lean (Rainbow Six style peek). Won't lean into walls.
-    {const rx=Math.cos(P.yaw),rz=-Math.sin(P.yaw);let lt=active&&!sprint?(keys.KeyE?1:0)-(keys.KeyQ?1:0):0;
+    {const rx=Math.cos(P.yaw),rz=-Math.sin(P.yaw);let lt=active&&!sprint?leanLatch:0;
       if(lt&&blocked(P.x+rx*lt*.5,P.z+rz*lt*.5,P.y))lt=0;P.lean+=(lt-P.lean)*Math.min(1,dt*10);if(Math.abs(P.lean)<.001)P.lean=0}
     P.vy-=(EV==='lowgrav'?5:16)*dt;P.y+=P.vy*dt;const fl=floorAt(P.x,P.z,P.y);
     if(P.y<=fl){if(!P.ground&&P.vy<-5)sfx('land');P.y=fl;P.vy=0;P.ground=true}else if(P.y>fl+.05)P.ground=false;
@@ -944,8 +946,10 @@ function loop(now){
     const bf=sprint?12:8,bob=mv&&P.ground?Math.sin(T*bf)*(sprint?.014:.008):0,bob2=mv&&P.ground?Math.abs(Math.cos(T*bf))*(sprint?.012:.006):0;
     sprK+=((sprint?1:0)-sprK)*Math.min(1,dt*8);slK+=((sliding?1:0)-slK)*Math.min(1,dt*10);
     const tp=HIP.clone().lerp(ADS,ads),ha=1-ads;
-    gunRoot.position.set(tp.x+bob*ha-sprK*.03*ha,tp.y-bob2*ha-sprK*.025*ha+slK*.02,tp.z+recoil*.8+sprK*.02);
-    gunRoot.rotation.set(recoil*2.5-sprK*.12*ha+bob2*1.5*ha,sprK*.08*ha+bob*.8*ha,slK*.3+bob*.6*ha);
+    // walking/sprinting: rifle is carried across the chest (low ready), raises when you aim or shoot
+    carryK+=((((mv||sliding)&&ads<.3&&!aimHeld)?(sprint?1:.8):0)-carryK)*Math.min(1,dt*9);const ck2=carryK*ha;
+    gunRoot.position.set(tp.x+bob*ha-ck2*.05,tp.y-bob2*ha-ck2*.03+slK*.02,tp.z+recoil*.8+ck2*.08);
+    gunRoot.rotation.set(recoil*2.5-ck2*.22+bob2*1.5*ha,ck2*.65+bob*.8*ha,slK*.3+ck2*.45+bob*.6*ha);
     const pr=1-boltT/boltMax,u=boltT>0&&boltMax>1?Math.sin(clamp((pr-.18)/.55,0,1)*Math.PI):0;boltH.rotation.x=-u*1.3;boltH.position.z=.06+u*.09;gun.rotation.z=u*.35;gun.position.y=-u*.04;
     flashL.intensity*=Math.exp(-dt*40);
     boltT=Math.max(0,boltT-dt);$('boltI').style.width=(100-boltT/boltMax*100)+'%';
