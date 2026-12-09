@@ -77,6 +77,8 @@ input[type=range]{width:100%;padding:0;accent-color:var(--acc)}
 .skin.fx-Legendary{animation:glowL 1.8s ease-in-out infinite}@keyframes glowL{0%,100%{box-shadow:0 0 8px rgba(255,178,26,.35)}50%{box-shadow:0 0 22px rgba(255,178,26,.8)}}
 .skin.fx-Mythic{animation:glowM 3s linear infinite}@keyframes glowM{0%,100%{box-shadow:0 0 18px #ff3d7f}33%{box-shadow:0 0 18px #3fd0ff}66%{box-shadow:0 0 18px #b04dff}}
 .fxl{font-size:12px;font-weight:700;opacity:.85}
+#study{position:absolute;top:58%;left:50%;transform:translateX(-50%);display:none;text-align:center;background:rgba(10,12,16,.85);border:2px solid #7fd6ff;border-radius:12px;padding:12px 22px;min-width:260px}
+#study .sq{font-family:'Black Ops One';font-size:34px;color:#fff}#study .st{color:#7fd6ff}#study .sh{font-size:15px;font-weight:700;margin-top:4px}
 #fps{position:fixed;top:8px;right:12px;z-index:40;font:700 14px Rajdhani,monospace;color:#7fe08a;background:rgba(0,0,0,.55);padding:2px 8px;border-radius:5px;pointer-events:none}
 #ctrlBtn{position:fixed;right:14px;bottom:14px;z-index:40;min-height:40px;background:rgba(14,17,22,.85)}
 #ctrlBtn kbd{font:700 14px Rajdhani;border:1px solid var(--acc);color:var(--acc);border-radius:4px;padding:0 6px;margin-right:6px}
@@ -97,6 +99,7 @@ input[type=range]{width:100%;padding:0;accent-color:var(--acc)}
   <div id="score"></div>
   <div id="ft">First to 5</div>
   <div id="evt"></div>
+  <div id="study"></div>
   <div id="kf"></div>
   <div id="lb"></div>
   <div class="bar" id="breath"><i id="breathI"></i></div>
@@ -121,12 +124,15 @@ input[type=range]{width:100%;padding:0;accent-color:var(--acc)}
     <div class="row" id="maps"></div>
     <div class="lbl">Practice vs bot</div>
     <div class="row" id="diff"></div>
+    <div class="row" style="margin-top:10px"><button class="go" id="play">1v1 vs Bot</button></div>
     <div class="lbl">Events</div>
     <label class="chk"><input type="checkbox" id="evOn"> Random event every round (low gravity, double shot, headshots only…)</label>
-    <div class="row" style="margin-top:12px"><button id="play">1v1 vs Bot</button><button id="openCrate">Open crate · 100</button><button id="openLocker">Locker</button><button id="openSet">Settings</button></div>
+    <div class="lbl">Study mode</div>
+    <label class="chk"><input type="checkbox" id="studyOn"> Math problem every round (+5 coins when you get it right)</label>
+    <div class="row" style="margin-top:14px"><button id="openCrate">Open crate · 100</button><button id="openLocker">Locker</button><button id="openSet">Settings</button></div>
     <div class="err" id="err"></div>
     <div id="result"></div>
-    <div class="keys">WASD move · Shift sprint (hold breath when scoped) · Space jump · Z / Ctrl crouch (while sprinting = slide) · Q/E lean · C controls · T (or hold right-click) to scope · Left-click fire · Esc pause. Desktop only.</div>
+    <div class="keys">WASD move · double-tap W sprint · Space jump (hold breath when scoped) · Z / Ctrl crouch (while sprinting = slide) · Q/E lean · C controls · Shift (or T / hold right-click) to scope · Left-click fire · Esc pause. Desktop only.</div>
   </div>
 </div>
 
@@ -187,9 +193,9 @@ input[type=range]{width:100%;padding:0;accent-color:var(--acc)}
 <div id="fps">-- FPS</div>
 <button id="ctrlBtn"><kbd>C</kbd>Controls</button>
 <div id="ctrls"><h2>Controls</h2><table>
-<tr><td>W A S D</td><td>Move</td></tr><tr><td>Shift</td><td>Sprint · hold breath when scoped</td></tr>
-<tr><td>Space</td><td>Jump</td></tr><tr><td>Z / Left Ctrl</td><td>Crouch</td></tr><tr><td>Sprint + Z</td><td>Slide</td></tr>
-<tr><td>Q / E</td><td>Lean left / right</td></tr><tr><td>T</td><td>Scope in / out</td></tr><tr><td>Right-click (hold)</td><td>Scope (also works)</td></tr><tr><td>Left-click</td><td>Fire</td></tr>
+<tr><td>W A S D</td><td>Move</td></tr><tr><td>Double-tap W</td><td>Sprint</td></tr>
+<tr><td>Space</td><td>Jump · hold breath when scoped</td></tr><tr><td>Z / Left Ctrl</td><td>Crouch</td></tr><tr><td>Sprint + Z</td><td>Slide</td></tr>
+<tr><td>Q / E</td><td>Lean left / right</td></tr><tr><td>Shift (or T)</td><td>Scope in / out</td></tr><tr><td>Right-click (hold)</td><td>Scope (also works)</td></tr><tr><td>Left-click</td><td>Fire</td></tr>
 <tr><td>Esc</td><td>Pause</td></tr><tr><td>C</td><td>Show / hide this</td></tr></table></div>
 <div class="ov" id="gate" style="z-index:50;background:#0b0d10">
   <div class="card" style="text-align:center;width:min(520px,100%)">
@@ -248,7 +254,7 @@ const pickEvent=prev=>{const k=Object.keys(EVENTS).filter(x=>x!==prev);return k[
 const nextMap=cur=>{const o=MAPKEYS.filter(k=>k!==cur);return o[Math.floor(Math.random()*o.length)]};
 const DIFF={Easy:{react:1.7,acc:.3,cd:2.4,spd:3},Normal:{react:1.05,acc:.55,cd:1.9,spd:4},Hard:{react:.65,acc:.8,cd:1.5,spd:5},Insane:{react:.42,acc:.92,cd:1.2,spd:5.6}};
 
-let save={coins:150,owned:['field'],eq:'field',diff:'Normal',name:'',map:'desert',sens:1,vol:.7,gfx:'high',events:false,stats:{}};
+let save={coins:150,owned:['field'],eq:'field',diff:'Normal',name:'',map:'desert',sens:1,vol:.7,gfx:'high',events:false,study:false,stats:{}};
 try{const s=JSON.parse(localStorage.getItem('sniperFun')||'null');if(s)save=Object.assign(save,s)}catch(e){}
 save.stats=Object.assign({kills:0,deaths:0,wins:0,matches:0,hs:0,xp:0},save.stats||{});
 if(!SKINS.find(s=>s.id===save.eq))save.eq='field';if(!MAPS[save.map])save.map='desert';if(!DIFF[save.diff])save.diff='Normal';
@@ -317,9 +323,10 @@ function renderMenu(){
   $('coins').textContent=save.coins+' coins';$('name').value=save.name;
   $('diff').innerHTML=Object.keys(DIFF).map(d=>`<button data-d="${d}" class="${d===save.diff?'sel':''}">${d}</button>`).join('');
   $('maps').innerHTML=Object.keys(MAPS).map(k=>`<button data-k="${k}" class="${k===save.map?'sel':''}">${MAPS[k].n}</button>`).join('');
-  $('evOn').checked=!!save.events;
+  $('evOn').checked=!!save.events;$('studyOn').checked=!!save.study;
 }
 $('evOn').addEventListener('change',()=>{save.events=$('evOn').checked;store()});
+$('studyOn').addEventListener('change',()=>{save.study=$('studyOn').checked;store()});
 document.addEventListener('click',e=>{if(e.target.closest('button'))sfx('ui')});
 $('name').addEventListener('input',()=>{save.name=$('name').value.trim().slice(0,14);store()});
 $('diff').addEventListener('click',e=>{const d=e.target.dataset.d;if(d){save.diff=d;store();renderMenu()}});
@@ -561,14 +568,14 @@ function eyePos(){return new THREE.Vector3(P.x+Math.cos(P.yaw)*P.lean*.5,P.y+eye
 function applyEvent(e){EV=e&&EVENTS[e]?e:null;scene.fog.near=EV==='fog'?6:70;scene.fog.far=EV==='fog'?42:200;
   for(const g of soldiers)for(const p of g.userData.parts)if(p.userData.head)p.scale.setScalar(EV==='bighead'?2.3:1);
   const el=$('evt');if(EV){el.style.display='block';el.textContent='EVENT: '+EVENTS[EV].n}else el.style.display='none'}
-const SLIDE=.8;let slideT=0,slideCd=0,slideDx=0,slideDz=0,ckPrev=false,lastSprint=false,lastMx=0,lastMz=-1,slideRoll=0,sprK=0,slK=0,fpsN=0,fpsT=0;
+const SLIDE=.8;let sprintOn=false,lastWDown=0,slideT=0,slideCd=0,slideDx=0,slideDz=0,ckPrev=false,lastSprint=false,lastMx=0,lastMz=-1,slideRoll=0,sprK=0,slK=0,fpsN=0,fpsT=0;
 let mode=null,state='menu',boltT=0,keys={},between=0,locked=false,scores={},kills={},aimHeld=false,ads=0,wasScoped=false,recoil=0,breath=1,eyeH=1.62,stepAcc=0,countT=0,lastBeep=0,streak=0,killerPos=null,menuA=0;
 const ray=new THREE.Raycaster();
 function banner(t,c){$('banner').textContent=t;$('banner').style.color=c||'#fff'}
 function flashHit(){$('hit').style.opacity=1;setTimeout(()=>$('hit').style.opacity=0,500)}
 function lock(){try{const p=cv.requestPointerLock();if(p&&p.catch)p.catch(()=>{})}catch(e){}}
 function beginPlay(){paintGun();show(null);$('hud').style.display='block';$('result').innerHTML='';$('kf').innerHTML='';streak=0;lock()}
-function startCount(){slideT=0;state='count';countT=3;lastBeep=4;killerPos=null;P.vy=0;P.lean=0;dblShot=0;boltMax=BOLT;
+function startCount(){slideT=0;state='count';newStudy();countT=3;lastBeep=4;killerPos=null;P.vy=0;P.lean=0;dblShot=0;boltMax=BOLT;
   banner(EV?'EVENT: '+EVENTS[EV].n:'','#ffd24a')}
 function roundIntro(chg){const t=[EV?EVENTS[EV].d:'',chg?'MAP: '+MP.n.toUpperCase():''].filter(Boolean).join('  ·  ');if(t)sub2(t,EV?'#fff':'#ffd24a',3.2)}
 function award(xp,coins){const L0=lvl(save.stats.xp);save.stats.xp+=xp;save.coins+=coins;if(lvl(save.stats.xp)>L0){sub2('LEVEL UP!  LV '+lvl(save.stats.xp),'#7fd6ff');sfx('lvl')}store()}
@@ -578,7 +585,7 @@ function myDeath(){save.stats.deaths++;streak=0;store()}
 function finishMatch(won,html){save.stats.matches++;if(won)save.stats.wins++;award(won?200:40,won?60:15);sfx(won?'win':'lose');toMenu(html.replace('%C',won?60:15))}
 function toMenu(msg){
   state='menu';mode=null;$('hud').style.display='none';aimHeld=false;try{document.exitPointerLock()}catch(e){}
-  clearNet();bot.visible=false;applyEvent(null);P.lean=0;renderMenu();show('menu');$('err').textContent='';buildMap(save.map);
+  clearNet();bot.visible=false;applyEvent(null);studyQ=null;renderStudy();P.lean=0;renderMenu();show('menu');$('err').textContent='';buildMap(save.map);
   if(msg)$('result').innerHTML=msg;
 }
 document.addEventListener('pointerlockchange',()=>{locked=document.pointerLockElement===cv;
@@ -607,12 +614,16 @@ addEventListener('contextmenu',e=>e.preventDefault());
 cv.addEventListener('mousedown',e=>{if(!locked)return;if(e.button===2)aimHeld=true;if(e.button===0&&state==='play'&&P.alive&&boltT<=0)fire()});
 addEventListener('mouseup',e=>{if(e.button===2)aimHeld=false});
 addEventListener('mousemove',e=>{if(!locked||!P.alive)return;const k=.0022*save.sens*(ads>.9?.18:1);P.yaw-=e.movementX*k;P.pitch=clamp(P.pitch-e.movementY*k,-1.45,1.45)});
-addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='KeyT'&&!e.repeat&&locked&&state!=='menu'&&P.alive)aimHeld=!aimHeld;if(e.code==='Space'&&locked){e.preventDefault();if(state==='play'&&P.alive&&P.ground&&(!P.crouch||slideT>0)){slideT=0;P.vy=5.6;P.ground=false;sfx('jump')}}});
-addEventListener('keyup',e=>keys[e.code]=false);
+addEventListener('keydown',e=>{keys[e.code]=true;
+  if(studyKey(e))return;
+  if((e.code==='ShiftLeft'||e.code==='ShiftRight'||e.code==='KeyT')&&!e.repeat&&locked&&state!=='menu'&&P.alive)aimHeld=!aimHeld;
+  if(e.code==='KeyW'&&!e.repeat){const n=performance.now();if(n-lastWDown<300)sprintOn=true;lastWDown=n}
+  if(e.code==='Space'&&locked){e.preventDefault();if(state==='play'&&P.alive&&P.ground&&ads<.92&&(!P.crouch||slideT>0)){slideT=0;P.vy=5.6;P.ground=false;sfx('jump')}}});
+addEventListener('keyup',e=>{keys[e.code]=false;if(e.code==='KeyW')sprintOn=false});
 const toggleCtrls=()=>{const c=$('ctrls');c.style.display=c.style.display==='block'?'none':'block'};
 $('ctrlBtn').onclick=e=>{e.stopPropagation();toggleCtrls()};
 addEventListener('keydown',e=>{if(e.code!=='KeyC'||e.repeat||$('gate'))return;const tg=e.target;if(tg&&(tg.tagName==='INPUT'||tg.tagName==='TEXTAREA'))return;toggleCtrls()});
-function spread(){const mv=keys.KeyW||keys.KeyA||keys.KeyS||keys.KeyD,sprint=mv&&keys.ShiftLeft&&ads<.5;
+function spread(){const mv=keys.KeyW||keys.KeyA||keys.KeyS||keys.KeyD,sprint=mv&&sprintOn&&ads<.5;
   if(EV==='noscope')return (mv?.008:.002)+(P.ground?0:.02);
   // quickscope fix: a shot fired up to 0.3s after leaving the scope still uses scoped accuracy
   if(ads>.92||T-lastScopedT<.3)return (mv?.012:0)+(P.ground?0:.05);return (.05+(mv?.04:0)+(sprint?.05:0)+(slideT>0?.08:0)+(P.ground?0:.1))*(P.crouch&&!(slideT>0)?.7:1)}
@@ -655,6 +666,28 @@ function fire(){
 function remoteShot(a,b,k){const A=new THREE.Vector3().fromArray(a),Bv=new THREE.Vector3().fromArray(b);tracer(A,Bv,(k&&shotCol(k))||'#ff7050');farFlash(A);
   const eye=eyePos(),d=A.distanceTo(eye);sfx('shot',clamp(1.4/(1+d/12),.08,.9));
   const line=new THREE.Line3(A,Bv),cp=new THREE.Vector3();line.closestPointToPoint(eye,true,cp);if(cp.distanceTo(eye)<3&&d>4)sfx('whiz')}
+
+// ---------- study mode: a math problem every round ----------
+let studyQ=null;const ri=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+function makeProblem(){const t=ri(0,3);let a,b,q,ans;
+  if(t===0){a=ri(12,99);b=ri(11,99);q=`${a} + ${b}`;ans=a+b}
+  else if(t===1){a=ri(20,99);b=ri(5,a);q=`${a} − ${b}`;ans=a-b}
+  else if(t===2){a=ri(2,12);b=ri(2,12);q=`${a} × ${b}`;ans=a*b}
+  else{b=ri(2,12);ans=ri(2,12);a=b*ans;q=`${a} ÷ ${b}`}
+  return{q,ans}}
+function newStudy(){if(!save.study||!mode){studyQ=null;$('study').style.display='none';return}
+  const p=makeProblem();studyQ={...p,typed:'',done:false,wait:mode==='bot'};renderStudy()}
+function renderStudy(msg,col){const el=$('study');if(!studyQ){el.style.display='none';return}el.style.display='block';
+  el.innerHTML=`<div class="sq">${studyQ.q} = <span class="st">${esc(studyQ.typed)||'?'}</span></div><div class="sh" style="color:${col||'#cfd6df'}">${msg||(studyQ.wait?'Type the answer, then Enter to start the round':'Type the answer + Enter for +5 coins')}</div>`}
+function studyKey(e){if(!studyQ||studyQ.done)return false;const k=e.key;
+  if(/^[0-9]$/.test(k)&&studyQ.typed.length<5){studyQ.typed+=k;renderStudy();return true}
+  if(k==='-'&&!studyQ.typed){studyQ.typed='-';renderStudy();return true}
+  if(k==='Backspace'){studyQ.typed=studyQ.typed.slice(0,-1);renderStudy();return true}
+  if(k==='Enter'&&studyQ.typed&&studyQ.typed!=='-'){studyQ.done=true;studyQ.wait=false;
+    if(+studyQ.typed===studyQ.ans){save.coins+=5;store();sfx('streak');renderStudy('CORRECT! +5 coins','#7fe08a')}
+    else{sfx('lose');renderStudy('Not quite — the answer is '+studyQ.ans,'#ff6b5b')}
+    const q=studyQ;setTimeout(()=>{if(studyQ===q){studyQ=null;renderStudy()}},2200);return true}
+  return false}
 
 // ---------- HUD ----------
 function scoreLabel(k){if(mode==='bot')return k==='me'?'YOU':'BOT';if(mode==='2v2')return k==='T0'?'BLUE':'RED';return (N.players[k]&&N.players[k].name)||'?'}
@@ -881,7 +914,7 @@ function loop(now){
     ckPrev=ck;if(!active||!P.ground)slideT=0;
     P.crouch=!!(P.alive&&(ck||slideT>0)&&state!=='between');
     const sliding=slideT>0;
-    const mv=active&&!sliding&&!!(keys.KeyW||keys.KeyA||keys.KeyS||keys.KeyD),sprint=mv&&keys.ShiftLeft&&ads<.3&&!P.crouch;lastSprint=sprint;
+    const mv=active&&!sliding&&!!(keys.KeyW||keys.KeyA||keys.KeyS||keys.KeyD),sprint=mv&&sprintOn&&keys.KeyW&&ads<.3&&!P.crouch;lastSprint=sprint;
     const spd=(P.crouch?2.4:ads>.5?2.1:sprint?8.2:5)*(EV==='speed'?1.6:1);
     if(sliding){slideT-=dt;const v=(3+8.5*Math.max(0,slideT/SLIDE))*(EV==='speed'?1.4:1),mx=slideDx*v*dt,mz=slideDz*v*dt;
       if(blocked(P.x+mx,P.z+mz,P.y))slideT=0;else{P.x+=mx;P.z+=mz}}
@@ -900,7 +933,7 @@ function loop(now){
     $('scope').style.display=scoped?'block':'none';gunRoot.visible=!scoped&&P.alive;
     $('xh').style.display=ads>.3||!P.alive?'none':'block';
     const fovT=scoped?13:75-ads*8;cam.fov+=(fovT-cam.fov)*Math.min(1,dt*16);cam.updateProjectionMatrix();
-    const holding=scoped&&keys.ShiftLeft&&breath>0;breath=clamp(breath+(holding?-dt/3.5:dt/5),0,1);
+    const holding=scoped&&keys.Space&&breath>0;breath=clamp(breath+(holding?-dt/3.5:dt/5),0,1);
     $('breath').style.opacity=scoped||breath<1?1:0;$('breathI').style.width=breath*100+'%';
     const gap=6+spread()*420,xs=$('xh').children;xs[0].style.top=(-gap-8)+'px';xs[1].style.top=gap+'px';xs[2].style.left=(-gap-8)+'px';xs[3].style.left=gap+'px';
     recoil*=Math.exp(-dt*7);
@@ -920,7 +953,8 @@ function loop(now){
   }else{
     menuA+=dt*.06;cam.position.set(Math.cos(menuA)*46,15+Math.sin(menuA*2)*3,Math.sin(menuA)*46);cam.lookAt(0,2,0);if(cam.fov!==60){cam.fov=60;cam.updateProjectionMatrix()}gunRoot.visible=false;
   }
-  if(state==='count'){countT-=dt;const n=Math.ceil(countT);if(n!==lastBeep&&n>0){lastBeep=n;sfx('beep',1);$('count').textContent=n}
+  if(state==='count'&&studyQ&&studyQ.wait){$('count').textContent='';lastBeep=4}
+  else if(state==='count'){countT-=dt;const n=Math.ceil(countT);if(n!==lastBeep&&n>0){lastBeep=n;sfx('beep',1);$('count').textContent=n}
     if(countT<=0){state='play';sfx('beep',2);$('count').textContent='GO';setTimeout(()=>{if($('count').textContent==='GO')$('count').textContent=''},600)}}
   else if(state!=='play'&&$('count').textContent!=='GO')$('count').textContent='';
   if(mode==='bot'){
