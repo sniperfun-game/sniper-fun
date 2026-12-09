@@ -126,7 +126,7 @@ input[type=range]{width:100%;padding:0;accent-color:var(--acc)}
     <div class="row" style="margin-top:12px"><button id="play">1v1 vs Bot</button><button id="openCrate">Open crate · 100</button><button id="openLocker">Locker</button><button id="openSet">Settings</button></div>
     <div class="err" id="err"></div>
     <div id="result"></div>
-    <div class="keys">WASD move · Shift sprint (hold breath when scoped) · Space jump · Z / Ctrl crouch (while sprinting = slide) · Q/E lean · C controls · Hold right-click to scope · Left-click fire · Esc pause. Desktop only.</div>
+    <div class="keys">WASD move · Shift sprint (hold breath when scoped) · Space jump · Z / Ctrl crouch (while sprinting = slide) · Q/E lean · C controls · T (or hold right-click) to scope · Left-click fire · Esc pause. Desktop only.</div>
   </div>
 </div>
 
@@ -189,7 +189,7 @@ input[type=range]{width:100%;padding:0;accent-color:var(--acc)}
 <div id="ctrls"><h2>Controls</h2><table>
 <tr><td>W A S D</td><td>Move</td></tr><tr><td>Shift</td><td>Sprint · hold breath when scoped</td></tr>
 <tr><td>Space</td><td>Jump</td></tr><tr><td>Z / Left Ctrl</td><td>Crouch</td></tr><tr><td>Sprint + Z</td><td>Slide</td></tr>
-<tr><td>Q / E</td><td>Lean left / right</td></tr><tr><td>Right-click (hold)</td><td>Scope</td></tr><tr><td>Left-click</td><td>Fire</td></tr>
+<tr><td>Q / E</td><td>Lean left / right</td></tr><tr><td>T</td><td>Scope in / out</td></tr><tr><td>Right-click (hold)</td><td>Scope (also works)</td></tr><tr><td>Left-click</td><td>Fire</td></tr>
 <tr><td>Esc</td><td>Pause</td></tr><tr><td>C</td><td>Show / hide this</td></tr></table></div>
 <div class="ov" id="gate" style="z-index:50;background:#0b0d10">
   <div class="card" style="text-align:center;width:min(520px,100%)">
@@ -607,7 +607,7 @@ addEventListener('contextmenu',e=>e.preventDefault());
 cv.addEventListener('mousedown',e=>{if(!locked)return;if(e.button===2)aimHeld=true;if(e.button===0&&state==='play'&&P.alive&&boltT<=0)fire()});
 addEventListener('mouseup',e=>{if(e.button===2)aimHeld=false});
 addEventListener('mousemove',e=>{if(!locked||!P.alive)return;const k=.0022*save.sens*(ads>.9?.18:1);P.yaw-=e.movementX*k;P.pitch=clamp(P.pitch-e.movementY*k,-1.45,1.45)});
-addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='Space'&&locked){e.preventDefault();if(state==='play'&&P.alive&&P.ground&&(!P.crouch||slideT>0)){slideT=0;P.vy=5.6;P.ground=false;sfx('jump')}}});
+addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='KeyT'&&!e.repeat&&locked&&state!=='menu'&&P.alive)aimHeld=!aimHeld;if(e.code==='Space'&&locked){e.preventDefault();if(state==='play'&&P.alive&&P.ground&&(!P.crouch||slideT>0)){slideT=0;P.vy=5.6;P.ground=false;sfx('jump')}}});
 addEventListener('keyup',e=>keys[e.code]=false);
 const toggleCtrls=()=>{const c=$('ctrls');c.style.display=c.style.display==='block'?'none':'block'};
 $('ctrlBtn').onclick=e=>{e.stopPropagation();toggleCtrls()};
