@@ -49,7 +49,7 @@ input[type=range]{width:100%;padding:0;accent-color:var(--acc)}
 #hud{position:fixed;inset:0;pointer-events:none;display:none}
 #score{position:absolute;top:12px;left:50%;transform:translateX(-50%);font-family:"Black Ops One";font-size:22px;background:rgba(0,0,0,.5);padding:6px 16px;border-radius:8px;display:flex;gap:16px;white-space:nowrap}
 #ft{position:absolute;top:54px;left:50%;transform:translateX(-50%);font-size:14px;opacity:.8;text-shadow:0 1px 2px #000}
-#lb{position:absolute;top:12px;right:12px;background:rgba(0,0,0,.5);border-radius:8px;padding:8px 12px;font-size:15px;min-width:150px}
+#lb{position:absolute;top:40px;right:12px;background:rgba(0,0,0,.5);border-radius:8px;padding:8px 12px;font-size:15px;min-width:150px}
 #lb b{display:block;font-size:13px;opacity:.7}
 #kf{position:absolute;top:12px;left:12px;display:grid;gap:4px;font-size:15px}
 #kf div{background:rgba(0,0,0,.55);padding:4px 10px;border-radius:6px;animation:in .2s}
@@ -77,6 +77,12 @@ input[type=range]{width:100%;padding:0;accent-color:var(--acc)}
 .skin.fx-Legendary{animation:glowL 1.8s ease-in-out infinite}@keyframes glowL{0%,100%{box-shadow:0 0 8px rgba(255,178,26,.35)}50%{box-shadow:0 0 22px rgba(255,178,26,.8)}}
 .skin.fx-Mythic{animation:glowM 3s linear infinite}@keyframes glowM{0%,100%{box-shadow:0 0 18px #ff3d7f}33%{box-shadow:0 0 18px #3fd0ff}66%{box-shadow:0 0 18px #b04dff}}
 .fxl{font-size:12px;font-weight:700;opacity:.85}
+#fps{position:fixed;top:8px;right:12px;z-index:40;font:700 14px Rajdhani,monospace;color:#7fe08a;background:rgba(0,0,0,.55);padding:2px 8px;border-radius:5px;pointer-events:none}
+#ctrlBtn{position:fixed;right:14px;bottom:14px;z-index:40;min-height:40px;background:rgba(14,17,22,.85)}
+#ctrlBtn kbd{font:700 14px Rajdhani;border:1px solid var(--acc);color:var(--acc);border-radius:4px;padding:0 6px;margin-right:6px}
+#ctrls{position:fixed;right:14px;bottom:64px;z-index:41;width:min(360px,calc(100% - 28px));background:var(--panel);border:1px solid var(--acc);border-radius:10px;padding:14px 16px;display:none;pointer-events:none;box-shadow:0 10px 40px rgba(0,0,0,.6)}
+#ctrls h2{font-size:22px;margin-bottom:6px;color:var(--acc)}
+#ctrls table{width:100%;border-collapse:collapse;font-size:15px}#ctrls td{padding:3px 0}#ctrls td:first-child{font-weight:700;color:#ffd24a;white-space:nowrap;padding-right:12px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -120,7 +126,7 @@ input[type=range]{width:100%;padding:0;accent-color:var(--acc)}
     <div class="row" style="margin-top:12px"><button id="play">1v1 vs Bot</button><button id="openCrate">Open crate · 100</button><button id="openLocker">Locker</button><button id="openSet">Settings</button></div>
     <div class="err" id="err"></div>
     <div id="result"></div>
-    <div class="keys">WASD move · Shift sprint (hold breath when scoped) · Space jump · C crouch · Q/E lean · Hold right-click to scope · Left-click fire · Esc pause. Desktop only.</div>
+    <div class="keys">WASD move · Shift sprint (hold breath when scoped) · Space jump · Z / Ctrl crouch (while sprinting = slide) · Q/E lean · C controls · Hold right-click to scope · Left-click fire · Esc pause. Desktop only.</div>
   </div>
 </div>
 
@@ -178,6 +184,13 @@ input[type=range]{width:100%;padding:0;accent-color:var(--acc)}
   </div>
 </div>
 
+<div id="fps">-- FPS</div>
+<button id="ctrlBtn"><kbd>C</kbd>Controls</button>
+<div id="ctrls"><h2>Controls</h2><table>
+<tr><td>W A S D</td><td>Move</td></tr><tr><td>Shift</td><td>Sprint · hold breath when scoped</td></tr>
+<tr><td>Space</td><td>Jump</td></tr><tr><td>Z / Left Ctrl</td><td>Crouch</td></tr><tr><td>Sprint + Z</td><td>Slide</td></tr>
+<tr><td>Q / E</td><td>Lean left / right</td></tr><tr><td>Right-click (hold)</td><td>Scope</td></tr><tr><td>Left-click</td><td>Fire</td></tr>
+<tr><td>Esc</td><td>Pause</td></tr><tr><td>C</td><td>Show / hide this</td></tr></table></div>
 <div class="ov" id="gate" style="z-index:50;background:#0b0d10">
   <div class="card" style="text-align:center;width:min(520px,100%)">
     <h1 class="title">SNIPER FUN</h1>
@@ -259,6 +272,7 @@ function sfx(n,a){if(!AC)return;const t=AC.currentTime+.005;a=a===undefined?1:a;
  case'zoom':tone(t,'sine',300,900,.05,.14);noise(t,.15,'bandpass',1400,1,.07,.12);break;
  case'unzoom':tone(t,'sine',800,300,.04,.12);break;
  case'step':noise(t,.08,MAPK==='snow'?'highpass':'lowpass',MAPK==='snow'?2200+Math.random()*800:600+Math.random()*400,0,.22*a,.06);break;
+ case'slide':noise(t,.8,'bandpass',MAPK==='snow'?2600:900,1.2,.35,.7);noise(t,.5,'lowpass',300,0,.25,.4);break;
  case'jump':noise(t,.1,'lowpass',500,0,.18,.08);break;
  case'land':noise(t,.15,'lowpass',300,0,.4,.12);tone(t,'sine',90,45,.3,.12);break;
  case'hit':tone(t,'triangle',1900,1700,.25,.05);break;
@@ -524,7 +538,7 @@ function paintGun(){const s=skin();if(gunTex)gunTex.dispose();gunTex=new THREE.C
   gLife.fill(0);gCol.fill(0);gAcc=0;if(gCfg)gPts.material.size=gCfg.sz;
   lensM.color.set(shade(s.c2,-.3))}
 gunRoot.scale.setScalar(.72);
-const HIP=new THREE.Vector3(.2,-.19,-.42),ADS=new THREE.Vector3(0,-.069,-.24);
+const HIP=new THREE.Vector3(.12,-.17,-.45),ADS=new THREE.Vector3(0,-.069,-.24);
 
 // ---------- effects ----------
 const fxs=[];
@@ -547,13 +561,14 @@ function eyePos(){return new THREE.Vector3(P.x+Math.cos(P.yaw)*P.lean*.5,P.y+eye
 function applyEvent(e){EV=e&&EVENTS[e]?e:null;scene.fog.near=EV==='fog'?6:70;scene.fog.far=EV==='fog'?42:200;
   for(const g of soldiers)for(const p of g.userData.parts)if(p.userData.head)p.scale.setScalar(EV==='bighead'?2.3:1);
   const el=$('evt');if(EV){el.style.display='block';el.textContent='EVENT: '+EVENTS[EV].n}else el.style.display='none'}
+const SLIDE=.8;let slideT=0,slideCd=0,slideDx=0,slideDz=0,ckPrev=false,lastSprint=false,lastMx=0,lastMz=-1,slideRoll=0,sprK=0,slK=0,fpsN=0,fpsT=0;
 let mode=null,state='menu',boltT=0,keys={},between=0,locked=false,scores={},kills={},aimHeld=false,ads=0,wasScoped=false,recoil=0,breath=1,eyeH=1.62,stepAcc=0,countT=0,lastBeep=0,streak=0,killerPos=null,menuA=0;
 const ray=new THREE.Raycaster();
 function banner(t,c){$('banner').textContent=t;$('banner').style.color=c||'#fff'}
 function flashHit(){$('hit').style.opacity=1;setTimeout(()=>$('hit').style.opacity=0,500)}
 function lock(){try{const p=cv.requestPointerLock();if(p&&p.catch)p.catch(()=>{})}catch(e){}}
 function beginPlay(){paintGun();show(null);$('hud').style.display='block';$('result').innerHTML='';$('kf').innerHTML='';streak=0;lock()}
-function startCount(){state='count';countT=3;lastBeep=4;killerPos=null;P.vy=0;P.lean=0;dblShot=0;boltMax=BOLT;
+function startCount(){slideT=0;state='count';countT=3;lastBeep=4;killerPos=null;P.vy=0;P.lean=0;dblShot=0;boltMax=BOLT;
   banner(EV?'EVENT: '+EVENTS[EV].n:'','#ffd24a')}
 function roundIntro(chg){const t=[EV?EVENTS[EV].d:'',chg?'MAP: '+MP.n.toUpperCase():''].filter(Boolean).join('  ·  ');if(t)sub2(t,EV?'#fff':'#ffd24a',3.2)}
 function award(xp,coins){const L0=lvl(save.stats.xp);save.stats.xp+=xp;save.coins+=coins;if(lvl(save.stats.xp)>L0){sub2('LEVEL UP!  LV '+lvl(save.stats.xp),'#7fd6ff');sfx('lvl')}store()}
@@ -592,12 +607,15 @@ addEventListener('contextmenu',e=>e.preventDefault());
 cv.addEventListener('mousedown',e=>{if(!locked)return;if(e.button===2)aimHeld=true;if(e.button===0&&state==='play'&&P.alive&&boltT<=0)fire()});
 addEventListener('mouseup',e=>{if(e.button===2)aimHeld=false});
 addEventListener('mousemove',e=>{if(!locked||!P.alive)return;const k=.0022*save.sens*(ads>.9?.18:1);P.yaw-=e.movementX*k;P.pitch=clamp(P.pitch-e.movementY*k,-1.45,1.45)});
-addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='Space'&&locked){e.preventDefault();if(state==='play'&&P.alive&&P.ground&&!P.crouch){P.vy=5.6;P.ground=false;sfx('jump')}}});
+addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='Space'&&locked){e.preventDefault();if(state==='play'&&P.alive&&P.ground&&(!P.crouch||slideT>0)){slideT=0;P.vy=5.6;P.ground=false;sfx('jump')}}});
 addEventListener('keyup',e=>keys[e.code]=false);
+const toggleCtrls=()=>{const c=$('ctrls');c.style.display=c.style.display==='block'?'none':'block'};
+$('ctrlBtn').onclick=e=>{e.stopPropagation();toggleCtrls()};
+addEventListener('keydown',e=>{if(e.code!=='KeyC'||e.repeat||$('gate'))return;const tg=e.target;if(tg&&(tg.tagName==='INPUT'||tg.tagName==='TEXTAREA'))return;toggleCtrls()});
 function spread(){const mv=keys.KeyW||keys.KeyA||keys.KeyS||keys.KeyD,sprint=mv&&keys.ShiftLeft&&ads<.5;
   if(EV==='noscope')return (mv?.008:.002)+(P.ground?0:.02);
   // quickscope fix: a shot fired up to 0.3s after leaving the scope still uses scoped accuracy
-  if(ads>.92||T-lastScopedT<.3)return (mv?.012:0)+(P.ground?0:.05);return (.05+(mv?.04:0)+(sprint?.05:0)+(P.ground?0:.1))*(P.crouch?.7:1)}
+  if(ads>.92||T-lastScopedT<.3)return (mv?.012:0)+(P.ground?0:.05);return (.05+(mv?.04:0)+(sprint?.05:0)+(slideT>0?.08:0)+(P.ground?0:.1))*(P.crouch&&!(slideT>0)?.7:1)}
 
 function targets(){
   if(mode==='bot')return B.alive?bot.userData.parts:[];
@@ -857,19 +875,26 @@ function loop(now){
   const dt=Math.min(.05,(now-last)/1000);last=now;T+=dt;
   const active=state==='play'&&locked&&P.alive;
   if(state!=='menu'){
-    P.crouch=!!(P.alive&&(keys.KeyC||keys.ControlLeft)&&state!=='between');
-    const mv=active&&!!(keys.KeyW||keys.KeyA||keys.KeyS||keys.KeyD),sprint=mv&&keys.ShiftLeft&&ads<.3&&!P.crouch;
+    // crouch = Z or Left Ctrl. Pressing crouch while sprinting starts a slide.
+    const ck=!!(keys.KeyZ||keys.ControlLeft);slideCd-=dt;
+    if(active&&ck&&!ckPrev&&lastSprint&&P.ground&&slideCd<=0){slideT=SLIDE;slideCd=1.2;slideDx=lastMx;slideDz=lastMz;sfx('slide')}
+    ckPrev=ck;if(!active||!P.ground)slideT=0;
+    P.crouch=!!(P.alive&&(ck||slideT>0)&&state!=='between');
+    const sliding=slideT>0;
+    const mv=active&&!sliding&&!!(keys.KeyW||keys.KeyA||keys.KeyS||keys.KeyD),sprint=mv&&keys.ShiftLeft&&ads<.3&&!P.crouch;lastSprint=sprint;
     const spd=(P.crouch?2.4:ads>.5?2.1:sprint?8.2:5)*(EV==='speed'?1.6:1);
+    if(sliding){slideT-=dt;const v=(3+8.5*Math.max(0,slideT/SLIDE))*(EV==='speed'?1.4:1),mx=slideDx*v*dt,mz=slideDz*v*dt;
+      if(blocked(P.x+mx,P.z+mz,P.y))slideT=0;else{P.x+=mx;P.z+=mz}}
     if(mv){const fx=-Math.sin(P.yaw),fz=-Math.cos(P.yaw),rx=Math.cos(P.yaw),rz=-Math.sin(P.yaw);
       let mx=0,mz=0;if(keys.KeyW){mx+=fx;mz+=fz}if(keys.KeyS){mx-=fx;mz-=fz}if(keys.KeyD){mx+=rx;mz+=rz}if(keys.KeyA){mx-=rx;mz-=rz}
-      const l=Math.hypot(mx,mz);if(l){mx=mx/l*spd*dt;mz=mz/l*spd*dt;if(!blocked(P.x+mx,P.z,P.y))P.x+=mx;if(!blocked(P.x,P.z+mz,P.y))P.z+=mz;
+      const l=Math.hypot(mx,mz);if(l){lastMx=mx/l;lastMz=mz/l;mx=mx/l*spd*dt;mz=mz/l*spd*dt;if(!blocked(P.x+mx,P.z,P.y))P.x+=mx;if(!blocked(P.x,P.z+mz,P.y))P.z+=mz;
         if(P.ground){stepAcc+=spd*dt;if(stepAcc>(sprint?2.7:2.1)){stepAcc=0;sfx('step',P.crouch?.35:sprint?1.2:.8)}}}}
     // Q/E lean (Rainbow Six style peek). Won't lean into walls.
     {const rx=Math.cos(P.yaw),rz=-Math.sin(P.yaw);let lt=active&&!sprint?(keys.KeyE?1:0)-(keys.KeyQ?1:0):0;
       if(lt&&blocked(P.x+rx*lt*.5,P.z+rz*lt*.5,P.y))lt=0;P.lean+=(lt-P.lean)*Math.min(1,dt*10);if(Math.abs(P.lean)<.001)P.lean=0}
     P.vy-=(EV==='lowgrav'?5:16)*dt;P.y+=P.vy*dt;const fl=floorAt(P.x,P.z,P.y);
     if(P.y<=fl){if(!P.ground&&P.vy<-5)sfx('land');P.y=fl;P.vy=0;P.ground=true}else if(P.y>fl+.05)P.ground=false;
-    eyeH+=((P.alive?(P.crouch?1.05:1.62):.35)-eyeH)*Math.min(1,dt*10);
+    eyeH+=((P.alive?(sliding?.8:P.crouch?1.05:1.62):.35)-eyeH)*Math.min(1,dt*(sliding?16:10));
     const want=aimHeld&&active&&EV!=='noscope'&&(boltT<=0||dblShot)?1:0;ads+=(want-ads)*Math.min(1,dt*11);
     const scoped=ads>.92;if(scoped)lastScopedT=T;if(scoped!==wasScoped){wasScoped=scoped;sfx(scoped?'zoom':'unzoom');if(scoped)drawScope()}
     $('scope').style.display=scoped?'block':'none';gunRoot.visible=!scoped&&P.alive;
@@ -882,10 +907,12 @@ function loop(now){
     let sx=0,sy=0;if(scoped){const amp=(holding?.0004:breath<=0?.006:.0035)*(mv?2.5:1)*(P.crouch?.6:1);sx=Math.sin(T*1.3)*amp+Math.sin(T*2.9)*amp*.4;sy=Math.sin(T*1.7)*amp}
     if(!P.alive&&killerPos){const dx=killerPos.x-P.x,dz=killerPos.z-P.z;const ty=Math.atan2(-dx,-dz);let dy=ty-P.yaw;dy=Math.atan2(Math.sin(dy),Math.cos(dy));P.yaw+=dy*Math.min(1,dt*3);
       const tp=Math.atan2(killerPos.y-(P.y+eyeH),Math.hypot(dx,dz));P.pitch+=(tp-P.pitch)*Math.min(1,dt*3)}
-    cam.position.copy(eyePos());cam.rotation.set(P.pitch+recoil+sy,P.yaw+sx,P.alive?-P.lean*.2:.3);
-    const bf=sprint?13:9,bob=mv&&P.ground?Math.sin(T*bf)*(sprint?.025:.012):0,bob2=mv&&P.ground?Math.abs(Math.cos(T*bf))*(sprint?.02:.01):0;
-    const tp=HIP.clone().lerp(ADS,ads);gunRoot.position.set(tp.x+bob*(1-ads),tp.y-bob2*(1-ads)-(sprint?.05:0),tp.z+recoil*.8);
-    gunRoot.rotation.set(recoil*2.5+(sprint?-.35:0),sprint?.5:0,0);
+    cam.position.copy(eyePos());slideRoll+=((sliding?.07:0)-slideRoll)*Math.min(1,dt*10);cam.rotation.set(P.pitch+recoil+sy,P.yaw+sx,P.alive?-P.lean*.2+slideRoll:.3);
+    const bf=sprint?12:8,bob=mv&&P.ground?Math.sin(T*bf)*(sprint?.014:.008):0,bob2=mv&&P.ground?Math.abs(Math.cos(T*bf))*(sprint?.012:.006):0;
+    sprK+=((sprint?1:0)-sprK)*Math.min(1,dt*8);slK+=((sliding?1:0)-slK)*Math.min(1,dt*10);
+    const tp=HIP.clone().lerp(ADS,ads),ha=1-ads;
+    gunRoot.position.set(tp.x+bob*ha-sprK*.03*ha,tp.y-bob2*ha-sprK*.025*ha+slK*.02,tp.z+recoil*.8+sprK*.02);
+    gunRoot.rotation.set(recoil*2.5-sprK*.12*ha+bob2*1.5*ha,sprK*.08*ha+bob*.8*ha,slK*.3+bob*.6*ha);
     const pr=1-boltT/boltMax,u=boltT>0&&boltMax>1?Math.sin(clamp((pr-.18)/.55,0,1)*Math.PI):0;boltH.rotation.x=-u*1.3;boltH.position.z=.06+u*.09;gun.rotation.z=u*.35;gun.position.y=-u*.04;
     flashL.intensity*=Math.exp(-dt*40);
     boltT=Math.max(0,boltT-dt);$('boltI').style.width=(100-boltT/boltMax*100)+'%';
@@ -913,6 +940,7 @@ function loop(now){
     if(MP.fx==='snow'){a[j+1]-=fxV[i]*1.6*dt;a[j]+=Math.sin(T+i)*.3*dt}else if(MP.fx==='rain'){a[j+1]-=fxV[i]*16*dt;a[j]+=.6*dt}else if(MP.fx==='fireflies'){a[j+1]+=Math.sin(T*.8+i)*.4*dt;a[j]+=Math.sin(T*.5+i*1.7)*.6*dt;a[j+2]+=Math.cos(T*.6+i)*.6*dt;if(a[j+2]>50)a[j+2]=-50;if(a[j+2]<-50)a[j+2]=50}else if(MP.fx==='embers'){a[j+1]+=fxV[i]*.9*dt;a[j]+=Math.sin(T*.7+i)*.4*dt}else{a[j]+=fxV[i]*1.2*dt;a[j+1]+=Math.sin(T+i)*.1*dt}
     if(a[j+1]<0)a[j+1]=20;if(a[j+1]>20)a[j+1]=0;if(a[j]>50)a[j]=-50;if(a[j]<-50)a[j]=50}
     fxPts.geometry.attributes.position.needsUpdate=true}
+  fpsN++;fpsT+=dt;if(fpsT>=.5){$('fps').textContent=Math.round(fpsN/fpsT)+' FPS';fpsN=0;fpsT=0}
   updFx(dt);sky.position.copy(cam.position);
   if(state!=='menu')$('ft').textContent=locked?(state==='count'?'Get ready…':P.alive?'First to 5':'Spectating — wait for next round'):'Click to aim';
   R.render(scene,cam);requestAnimationFrame(loop);
