@@ -80,7 +80,7 @@ async function enterWithUser(user) {
   $('signin').style.display = 'none';
   if (fresh) await askName(false);
   lastLvl = lvl(statOf('xp')); passClaim();
-  openLobbyUI(); sfx('join');
+  openLobbyUI(); sfx('join'); startFriends();
   // rejoin a party after a reload / accidental tab close
   try { const last = JSON.parse(sessionStorage.getItem('sf2party') || 'null'); if (last && Date.now() - last.t < 10 * 60000) joinParty(last.code).then(ok => { if (ok) { UI.sel = 'party'; renderAll(); toast('Rejoined party ' + last.code); } }); } catch (e) { }
 }

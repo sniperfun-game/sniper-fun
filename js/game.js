@@ -132,11 +132,23 @@ function spread() {
 }
 function eyePos() { return new THREE.Vector3(P.x + Math.cos(P.yaw) * P.lean * .5, P.y + eyeH * (hasEv('tiny') ? .62 : 1) - Math.abs(P.lean) * .06, P.z - Math.sin(P.yaw) * P.lean * .5); }
 const fxs = [];
-function tracer(a, b, col) { const g = new THREE.BufferGeometry().setFromPoints([a, b]); const l = new THREE.Line(g, new THREE.LineBasicMaterial({ color: col, transparent: true, opacity: .9 })); scene.add(l); fxs.push({ o: l, t: .3, T: .3, k: 'fade' }); }
+function tracer(a, b, col, gunId) {
+  const g = new THREE.BufferGeometry().setFromPoints([a, b]); const l = new THREE.Line(g, new THREE.LineBasicMaterial({ color: col, transparent: true, opacity: .9 })); scene.add(l); fxs.push({ o: l, t: .3, T: .3, k: 'fade' });
+  const gg = gunId ? gunById(gunId) : null, ri = gg ? RORD.indexOf(gg.r) : 0; if (ri < 2) return;
+  // glowing energy beam for Epic+ snipers
+  const d = b.clone().sub(a), L = d.length(); const w = ri >= 4 ? .06 : ri >= 3 ? .045 : .03;
+  for (const [ww, op] of [[w, .9], [w * 3.5, .25]]) {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(ww, ww, L, 6, 1, true), new THREE.MeshBasicMaterial({ color: ri >= 4 ? '#ffffff' : col, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false }));
+    m.position.copy(a).addScaledVector(d, .5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize()); scene.add(m); fxs.push({ o: m, t: ri >= 3 ? .6 : .4, T: ri >= 3 ? .6 : .4, k: 'fade', hue: ri >= 4 });
+  }
+  // impact burst
+  puff(b, col, ri >= 4 ? 60 : ri >= 3 ? 40 : 22, ri >= 3 ? 6 : 4); const f = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(col), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); f.position.copy(b); f.scale.set(2.2, 2.2, 1); scene.add(f); fxs.push({ o: f, t: .3, T: .3, k: 'fade' });
+  if (ri >= 4) for (let i = 0; i < 6; i++) { const r = Math.random(); const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex('#ffffff'), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); sp.material.color.setHSL(r, 1, .6); sp.position.copy(a).addScaledVector(d, Math.random()); sp.scale.set(.5, .5, 1); scene.add(sp); fxs.push({ o: sp, t: .7, T: .7, k: 'fade' }); }
+}
 function puff(p, col, n, spd) { if (!SET.particles) n = Math.ceil(n / 3); const pos = new Float32Array(n * 3), v = []; for (let i = 0; i < n; i++) { pos.set([p.x, p.y, p.z], i * 3); v.push((Math.random() - .5) * spd, Math.random() * spd * .9, (Math.random() - .5) * spd); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); const o = new THREE.Points(g, new THREE.PointsMaterial({ color: col, size: .12, transparent: true, depthWrite: false })); scene.add(o); fxs.push({ o, v, t: .7, T: .7, k: 'puff' }); }
 function farFlash(p) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: flashT, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); s.position.copy(p); s.scale.set(1.2, 1.2, 1); scene.add(s); fxs.push({ o: s, t: .08, T: .08, k: 'fade' }); }
 function explode(p) { puff(p, '#ff9a3a', 34, 7); puff(p, '#555555', 20, 3); const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: flashT, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); s.position.copy(p); s.scale.set(5, 5, 1); scene.add(s); fxs.push({ o: s, t: .25, T: .25, k: 'fade' }); sfx('boom'); }
-function updFx(dt) { for (let i = fxs.length - 1; i >= 0; i--) { const f = fxs[i]; f.t -= dt; const a = Math.max(0, f.t / f.T); f.o.material.opacity = a * .95; if (f.k === 'puff') { const p = f.o.geometry.attributes.position; for (let j = 0; j < f.v.length / 3; j++) { f.v[j * 3 + 1] -= 5 * dt; p.array[j * 3] += f.v[j * 3] * dt; p.array[j * 3 + 1] += f.v[j * 3 + 1] * dt; p.array[j * 3 + 2] += f.v[j * 3 + 2] * dt; } p.needsUpdate = true; } if (f.t <= 0) { scene.remove(f.o); if (f.o.geometry) f.o.geometry.dispose(); f.o.material.dispose(); fxs.splice(i, 1); } } }
+function updFx(dt) { for (let i = fxs.length - 1; i >= 0; i--) { const f = fxs[i]; f.t -= dt; const a = Math.max(0, f.t / f.T); f.o.material.opacity = a * (f.op || .95); if (f.hue) f.o.material.color.setHSL((T * 2 + i * .1) % 1, 1, .6); if (f.k === 'puff') { const p = f.o.geometry.attributes.position; for (let j = 0; j < f.v.length / 3; j++) { f.v[j * 3 + 1] -= 5 * dt; p.array[j * 3] += f.v[j * 3] * dt; p.array[j * 3 + 1] += f.v[j * 3 + 1] * dt; p.array[j * 3 + 2] += f.v[j * 3 + 2] * dt; } p.needsUpdate = true; } if (f.t <= 0) { scene.remove(f.o); if (f.o.geometry) f.o.geometry.dispose(); f.o.material.dispose(); fxs.splice(i, 1); } } }
 function targetParts() { const me = meAct(), out = []; for (const a of ACT.values()) if (a.id !== MYID && a.alive && a.mesh && enemyOf(me, a)) out.push(...a.mesh.userData.parts); return out; }
 function nearEnemy(p, r) { const me = meAct(); for (const a of ACT.values()) { if (a.id === MYID || !a.alive || !enemyOf(me, a)) continue; if (Math.hypot(a.x - p.x, (a.y + 1) - p.y, a.z - p.z) < r) return a.id; } return null; }
 // cast a shot: cover boxes (same math the host uses), the ground, and enemy bodies
@@ -157,7 +169,7 @@ function fire() {
   const dir = new THREE.Vector3((Math.random() - .5) * 2 * sp, (Math.random() - .5) * 2 * sp, -1).normalize().applyQuaternion(cam.quaternion);
   const h = castShot(o, dir, targetParts());
   const from = flash.getWorldPosition(new THREE.Vector3());
-  tracer(ads > .9 || carryK > .25 ? o.clone().addScaledVector(dir, 2).add(new THREE.Vector3(0, -.05, 0)) : from, h.point, tc || '#ffe9a8');
+  tracer(ads > .9 || carryK > .25 ? o.clone().addScaledVector(dir, 2).add(new THREE.Vector3(0, -.05, 0)) : from, h.point, tc || '#ffe9a8', g.id);
   let pid = h.pid || null, hs = !!h.head;
   if (h.kind === 'cover' || h.kind === 'ground') {
     puff(h.point, MAPK === 'snow' ? '#ffffff' : MP.gr[2], 14, 3); setTimeout(() => sfx('impact', .6), Math.min(400, h.d * 2));
@@ -170,7 +182,7 @@ function fire() {
   else if (pid) localKill(MYID, pid, hs, flags);
 }
 function showShot(a, b, gunId, fromId) {
-  const A = new THREE.Vector3().fromArray(a), Bv = new THREE.Vector3().fromArray(b); tracer(A, Bv, (gunId && shotCol(gunId)) || '#ff7050'); farFlash(A);
+  const A = new THREE.Vector3().fromArray(a), Bv = new THREE.Vector3().fromArray(b); tracer(A, Bv, (gunId && shotCol(gunId)) || '#ff7050', gunId); farFlash(A);
   const eye = state === 'menu' ? cam.position : eyePos(), d = A.distanceTo(eye); sfx('shot', clamp(1.4 / (1 + d / 12), .08, .9));
   const line = new THREE.Line3(A, Bv), cp = new THREE.Vector3(); line.closestPointToPoint(eye, true, cp); if (cp.distanceTo(eye) < 3 && d > 4 && fromId !== MYID) sfx('whiz');
   puff(Bv, '#cfc6b0', 6, 2);

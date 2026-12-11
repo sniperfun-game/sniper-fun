@@ -39,23 +39,55 @@ function sniperPaths(model) {
   };
 }
 const sniperCache = {};
-function sniperCanvas(g, w, h) {
-  const key = g.id + w + 'x' + h; if (sniperCache[key]) return sniperCache[key];
+function drawGunBase(g, w, h) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d');
-  const k = Math.min(w / 410, h / 120); x.translate((w - 410 * k) / 2, (h - 120 * k) / 2); x.scale(k, k);
+  const k = Math.min(w / 430, h / 130); x.translate((w - 410 * k) / 2, (h - 120 * k) / 2); x.scale(k, k);
   const P = sniperPaths(g.model); const pat = patCanvas(g, 410, 120);
-  x.shadowColor = 'rgba(0,0,0,.45)'; x.shadowBlur = 8; x.shadowOffsetY = 4;
   const metalG = x.createLinearGradient(0, 40, 0, 110); metalG.addColorStop(0, '#4a4e55'); metalG.addColorStop(.5, '#22252a'); metalG.addColorStop(1, '#121417');
   x.fillStyle = metalG; for (const m of P.metal) x.fill(m);
-  x.save(); for (const b of P.body) x.clip(b); x.shadowBlur = 0; x.drawImage(pat, 0, 0);
-  const sh = x.createLinearGradient(0, 40, 0, 90); sh.addColorStop(0, 'rgba(255,255,255,.28)'); sh.addColorStop(.45, 'rgba(255,255,255,0)'); sh.addColorStop(1, 'rgba(0,0,0,.35)'); x.fillStyle = sh; x.fillRect(0, 0, 410, 120); x.restore();
-  x.shadowBlur = 0; x.lineWidth = 1.4; x.strokeStyle = 'rgba(0,0,0,.6)'; for (const b of P.body) x.stroke(b);
+  x.save(); for (const b of P.body) x.clip(b); x.drawImage(pat, 0, 0);
+  const sh = x.createLinearGradient(0, 40, 0, 90); sh.addColorStop(0, 'rgba(255,255,255,.3)'); sh.addColorStop(.45, 'rgba(255,255,255,0)'); sh.addColorStop(1, 'rgba(0,0,0,.35)'); x.fillStyle = sh; x.fillRect(0, 0, 410, 120); x.restore();
+  x.lineWidth = 1.4; x.strokeStyle = 'rgba(0,0,0,.6)'; for (const b of P.body) x.stroke(b);
   x.fillStyle = '#1a1c20'; for (const r of P.rings) x.fillRect(r[0], r[1], r[2], r[3]);
   const sg = x.createLinearGradient(0, 14, 0, 40); sg.addColorStop(0, '#5a5f68'); sg.addColorStop(.4, '#2a2d33'); sg.addColorStop(1, '#101216'); x.fillStyle = sg; x.fill(P.scope); x.stroke(P.scope);
   x.fillStyle = g.c2; x.globalAlpha = .7; x.fillRect(P.rings[0][0] + 30, P.rings[0][1] - 6, 26, 4); x.globalAlpha = 1;
-  x.fillStyle = shadeHex(g.c2, -.2); x.beginPath(); x.ellipse(266, 29, 3, 8, 0, 0, 7); x.fill();
+  const lg = x.createRadialGradient(266, 29, 1, 266, 29, 9); lg.addColorStop(0, '#fff'); lg.addColorStop(.35, shadeHex(g.c2, .2)); lg.addColorStop(1, shadeHex(g.c2, -.4)); x.fillStyle = lg; x.beginPath(); x.ellipse(266, 29, 3.5, 8, 0, 0, 7); x.fill();
   x.strokeStyle = '#2a2d33'; x.lineWidth = 4; x.beginPath(); x.moveTo(P.bolt[0], P.bolt[1]); x.lineTo(P.bolt[0] + 8, P.bolt[1] + 14); x.stroke(); x.fillStyle = '#3a3e45'; x.beginPath(); x.arc(P.bolt[0] + 9, P.bolt[1] + 16, 5, 0, 7); x.fill();
-  const ri = RORD.indexOf(g.r); if (ri >= 3) { x.globalCompositeOperation = 'lighter'; x.fillStyle = RAR[g.r]; const R = mulberry(5); for (let i = 0; i < 26; i++) { x.globalAlpha = R() * .7; x.beginPath(); x.arc(20 + R() * 370, 20 + R() * 80, R() * 2 + .5, 0, 7); x.fill(); } x.globalAlpha = 1; x.globalCompositeOperation = 'source-over'; }
+  const ri = RORD.indexOf(g.r);
+  if (ri >= 2) { // glowing energy seams on rare guns
+    x.save(); for (const b of P.body) x.clip(b); x.globalCompositeOperation = 'lighter'; x.strokeStyle = g.r === 'Mythic' ? '#ffffff' : RAR[g.r]; x.lineWidth = 1.6; x.shadowColor = x.strokeStyle; x.shadowBlur = 8;
+    x.beginPath(); x.moveTo(90, 60); x.lineTo(250, 58); x.moveTo(30, 70); x.lineTo(80, 64); x.stroke(); x.restore();
+  }
+  return c;
+}
+function star4(x, cx, cy, r, col) { x.save(); x.translate(cx, cy); x.fillStyle = col; x.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, rr = i % 2 ? r * .22 : r; x.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); } x.fill(); x.restore(); }
+function sniperCanvas(g, w, h) {
+  const key = g.id + w + 'x' + h; if (sniperCache[key]) return sniperCache[key];
+  const base = drawGunBase(g, w, h), ri = RORD.indexOf(g.r);
+  const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d');
+  const R = mulberry(hashStr(g.id)); const col = RAR[g.r], c2 = g.c2;
+  if (ri >= 2) {
+    // aura behind the rifle
+    const ag = x.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w * .5); ag.addColorStop(0, col + (ri >= 3 ? '88' : '55')); ag.addColorStop(1, col + '00'); x.fillStyle = ag; x.fillRect(0, 0, w, h);
+    // glow silhouette (tinted + blurred copy)
+    const t = document.createElement('canvas'); t.width = w; t.height = h; const tx = t.getContext('2d'); tx.drawImage(base, 0, 0); tx.globalCompositeOperation = 'source-in';
+    if (g.r === 'Mythic') { const rg = tx.createLinearGradient(0, 0, w, 0); ['#ff3d7f', '#ffb21a', '#ffe14a', '#3dffb5', '#3dd0ff', '#b04dff'].forEach((cc, i) => rg.addColorStop(i / 5, cc)); tx.fillStyle = rg; } else tx.fillStyle = ri >= 3 ? c2 === '#3a0800' ? g.c : (g.r === 'Legendary' ? col : c2) : col;
+    tx.fillRect(0, 0, w, h);
+    x.filter = `blur(${Math.max(3, w / 70)}px)`; x.drawImage(t, 0, 0); if (ri >= 3) x.drawImage(t, 0, 0); x.filter = 'none';
+    // speed streaks
+    if (ri >= 3) { x.globalCompositeOperation = 'lighter'; for (let i = 0; i < 9; i++) { const y = h * (.25 + R() * .5), l = w * (.15 + R() * .3), sx = R() * w; const sg = x.createLinearGradient(sx, 0, sx + l, 0); sg.addColorStop(0, col + '00'); sg.addColorStop(.5, col + 'aa'); sg.addColorStop(1, col + '00'); x.fillStyle = sg; x.fillRect(sx, y, l, Math.max(1, h / 90)); } x.globalCompositeOperation = 'source-over'; }
+  }
+  x.shadowColor = 'rgba(0,0,0,.45)'; x.shadowBlur = 8; x.shadowOffsetY = 4; x.drawImage(base, 0, 0); x.shadowColor = 'transparent';
+  if (ri >= 1) { // sparkles
+    x.globalCompositeOperation = 'lighter'; const n = [0, 8, 16, 26, 40][ri];
+    for (let i = 0; i < n; i++) { const sc = g.r === 'Mythic' ? ['#ff3d7f', '#ffe14a', '#3dffb5', '#3dd0ff', '#ffffff'][i % 5] : (i % 3 ? col : '#ffffff'); const r = (R() * .012 + .004) * w * (R() < .2 ? 2.2 : 1); x.globalAlpha = .5 + R() * .5; star4(x, R() * w, h * .12 + R() * h * .76, r, sc); }
+    if (g.r === 'Legendary' && ['dragon', 'lava', 'gold'].includes(g.id)) for (let i = 0; i < 30; i++) { x.globalAlpha = R(); x.fillStyle = R() < .5 ? '#ff8a1a' : '#ffd24a'; x.beginPath(); x.arc(R() * w, h * .3 + R() * h * .6, R() * w * .004 + 1, 0, 7); x.fill(); }
+    x.globalAlpha = 1; x.globalCompositeOperation = 'source-over';
+  }
+  if (ri >= 3) { // lens flare on the scope
+    const k = Math.min(w / 430, h / 130), fx = (w - 410 * k) / 2 + 266 * k, fy = (h - 120 * k) / 2 + 29 * k; x.globalCompositeOperation = 'lighter';
+    const fg = x.createRadialGradient(fx, fy, 0, fx, fy, w * .08); fg.addColorStop(0, '#ffffffcc'); fg.addColorStop(.2, col + '88'); fg.addColorStop(1, col + '00'); x.fillStyle = fg; x.fillRect(fx - w * .1, fy - w * .1, w * .2, w * .2); star4(x, fx, fy, w * .06, '#ffffffaa'); x.globalCompositeOperation = 'source-over';
+  }
   return sniperCache[key] = c;
 }
 const sniperURL = (g, w, h) => { const k = 'u' + g.id + w + 'x' + h; return sniperCache[k] || (sniperCache[k] = sniperCanvas(g, w, h).toDataURL()); };

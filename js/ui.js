@@ -19,14 +19,14 @@ const lobbyCam = new THREE.PerspectiveCamera(40, 1, .1, 200); lobbyCam.position.
   const floor = new THREE.Mesh(new THREE.CircleGeometry(30, 48), new THREE.MeshStandardMaterial({ color: '#0d1a3a', roughness: .35, metalness: .4 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; lobbyScene.add(floor);
   const grid = new THREE.GridHelper(60, 60, '#2a5ad0', '#152a60'); grid.position.y = .005; grid.material.transparent = true; grid.material.opacity = .35; lobbyScene.add(grid);
 }
-const PAD_X = [0, -2.7, 2.7, -5.2, 5.2, -7.4, 7.4, -9.4];
+const PAD_X = [0, -1.95, 1.95, -3.8, 3.8, -5.5, 5.5, -7.1];
 const padMeshes = [];
 for (let i = 0; i < 8; i++) {
   const x = PAD_X[i], z = -Math.abs(x) * .22; const g = new THREE.Group(); g.position.set(x, 0, z);
-  const base = new THREE.Mesh(new THREE.CylinderGeometry(.95, 1.05, .14, 40), new THREE.MeshStandardMaterial({ color: '#2a3550', roughness: .3, metalness: .7 })); base.position.y = .07; base.receiveShadow = true; g.add(base);
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(.92, .035, 8, 48), new THREE.MeshBasicMaterial({ color: '#3dd0ff' })); ring.rotation.x = Math.PI / 2; ring.position.y = .145; g.add(ring);
-  const glow = new THREE.Mesh(new THREE.CircleGeometry(.88, 40), new THREE.MeshBasicMaterial({ color: '#3dd0ff', transparent: true, opacity: .35, blending: THREE.AdditiveBlending, depthWrite: false })); glow.rotation.x = -Math.PI / 2; glow.position.y = .146; g.add(glow);
-  const beam = new THREE.Mesh(new THREE.CylinderGeometry(.85, .9, 3.2, 32, 1, true), new THREE.MeshBasicMaterial({ color: '#3dd0ff', transparent: true, opacity: .07, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); beam.position.y = 1.7; g.add(beam);
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(.8, .88, .14, 40), new THREE.MeshStandardMaterial({ color: '#2a3550', roughness: .3, metalness: .7 })); base.position.y = .07; base.receiveShadow = true; g.add(base);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(.78, .03, 8, 48), new THREE.MeshBasicMaterial({ color: '#3dd0ff' })); ring.rotation.x = Math.PI / 2; ring.position.y = .145; g.add(ring);
+  const glow = new THREE.Mesh(new THREE.CircleGeometry(.75, 40), new THREE.MeshBasicMaterial({ color: '#3dd0ff', transparent: true, opacity: .35, blending: THREE.AdditiveBlending, depthWrite: false })); glow.rotation.x = -Math.PI / 2; glow.position.y = .146; g.add(glow);
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(.72, .76, 3.2, 32, 1, true), new THREE.MeshBasicMaterial({ color: '#3dd0ff', transparent: true, opacity: .07, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); beam.position.y = 1.7; g.add(beam);
   lobbyScene.add(g); padMeshes.push({ g, ring, glow, beam });
 }
 let lobbyPeople = [], lobbyKey = '';
@@ -43,7 +43,7 @@ function syncLobbyPeople() {
 let lobbyT = 0, camX = 0;
 function lobbyFrame(dt) {
   lobbyT += dt; syncLobbyPeople();
-  const tx = UI.view === 'locker' ? -2.1 : 0, tz = UI.view === 'locker' ? 5.2 : 7; camX = lerp(camX, tx, Math.min(1, dt * 6));
+  const many = lobbyPeople.length > 3; const tx = UI.view === 'locker' ? -2.1 : 0, tz = UI.view === 'locker' ? 5.2 : many ? 9.2 : 7.4; camX = lerp(camX, tx, Math.min(1, dt * 6));
   lobbyCam.position.x = camX; lobbyCam.position.z = lerp(lobbyCam.position.z, tz, Math.min(1, dt * 6)); lobbyCam.lookAt(camX, UI.view === 'locker' ? 1.0 : 1.08, 0);
   lobbyCam.aspect = innerWidth / innerHeight; lobbyCam.updateProjectionMatrix();
   lobbyPeople.forEach(({ g, p }, i) => { animPerson(g, dt, { sp: 0, lobby: true, low: 1 }); g.visible = UI.view === 'play' || (UI.view === 'locker' && i === 0); if (UI.view === 'locker' && i === 0) g.rotation.y += dt * .35; else g.rotation.y = lerp(g.rotation.y, -PAD_X[i] * .06, dt * 4); });
@@ -61,7 +61,7 @@ function lobbyFrame(dt) {
   } else if ($('padLabels').dataset.h) { $('padLabels').innerHTML = ''; $('padLabels').dataset.h = ''; }
   lobbyScene.userData.bg.material.uniforms.t.value = lobbyT;
 }
-$('padLabels').addEventListener('click', e => { if (e.target.closest('[data-plus]')) { if (!N.ref) createParty(partyCfgFromPrac()).then(ok => { if (ok) { UI.sel = 'party'; renderAll(); toast('Party created — send your friends the code!'); } }); else { copyCode(); } } });
+$('padLabels').addEventListener('click', e => { if (e.target.closest('[data-plus]')) openFriends('friends'); });
 function copyCode() { try { navigator.clipboard.writeText(N.code); toast('Party code ' + N.code + ' copied'); } catch (e) { toast('Party code: ' + N.code); } }
 
 // ---------- open / views ----------
@@ -83,6 +83,7 @@ function refreshCoins() { renderTop(); }
 function renderTop() {
   $('coinPill').innerHTML = `${ic('coin', 22)} <span>${coinsShown().toLocaleString()}</span>`;
   $('partyPill').innerHTML = `${ic('user', 20)} ${N.ref ? N.order.length : 1}`;
+  const nr = Object.keys(FR.reqs).length; $('frBtn').innerHTML = `${ic('gift', 0) && ''}👥 Friends${nr ? ` <b class="badge2">${nr}</b>` : ''}`;
   const L = lvl(statOf('xp')), rk = rankOf(PROF.rk.rp);
   $('profBtn').innerHTML = `<span style="color:${rk.c}">${ic('shield', 18)}</span> ${esc(PROF.name)} <span style="opacity:.7">· LV ${L}</span>`;
 }
@@ -98,20 +99,19 @@ function renderPlay() {
 function untilReset() { const ms = (dayIndex(srvNow()) + 1) * 86400000 - srvNow(); const h = Math.floor(ms / 3600000), m = Math.floor(ms / 60000) % 60, s = Math.floor(ms / 1000) % 60; return `${h}h ${String(m).padStart(2, '0')}m ${String(s).padStart(2, '0')}s`; }
 function renderParty() {
   if (state !== 'menu') return;
-  renderTop(); const box = $('partyBox');
+  renderTop(); const box = $('partyBox'); $('dailyBox').style.display = N.ref && N.order.length > 1 ? 'none' : ''; $('passMini').style.display = N.ref && N.order.length > 1 ? 'none' : '';
   if (Q.on) { box.innerHTML = `<b style="font-family:var(--hd);font-size:20px">RANKED · searching…</b><div class="sub">Looking for a player near ${rankOf(PROF.rk.rp).n}. Keep this tab open.</div>`; renderMode(); return; }
+  const frBlock = `<div class="row sb" style="margin-top:2px"><b style="font-size:14px;letter-spacing:1px;opacity:.8">FRIENDS</b><button class="sm" id="pbAdd">${ic('plus', 14)} Add friends <b class="badge2" id="frBadge" style="display:none"></b></button></div><div id="frList"></div>`;
   if (!N.ref) {
-    box.innerHTML = `<b style="font-family:var(--hd);font-size:20px">PARTY</b><div class="sub" style="margin:2px 0">Play with friends — up to 8.</div><div class="row"><button class="go" id="pbCreate">${ic('plus', 16)} Invite friends</button></div><div class="row"><input id="pbCode" maxlength="5" placeholder="CODE" style="width:120px;text-transform:uppercase"><button id="pbJoin">Join party</button></div>`;
-    $('pbCreate').onclick = () => createParty(partyCfgFromPrac()).then(ok => { if (ok) { UI.sel = 'party'; renderAll(); } });
-    $('pbJoin').onclick = () => joinParty($('pbCode').value).then(ok => { if (ok) { UI.sel = 'party'; renderAll(); } });
-    $('pbCode').onkeydown = e => { if (e.key === 'Enter') $('pbJoin').click(); };
-    renderMode(); return;
+    box.innerHTML = `<b style="font-family:var(--hd);font-size:20px">PARTY</b><div class="sub" style="margin:2px 0">Invite friends to play together — up to 8.</div>${frBlock}`;
+    $('pbAdd').onclick = () => openFriends(); renderFriendsUI(); renderMode(); return;
   }
   const tm = teamSizes();
-  box.innerHTML = `<div class="row sb"><div><div style="font-size:13px;opacity:.7">PARTY CODE</div><div class="pcode">${esc(N.code)}</div></div><div class="row"><button id="pbCopy">Copy</button><button id="pbLeave">Leave</button></div></div>
+  box.innerHTML = `<div class="row sb"><b style="font-family:var(--hd);font-size:20px">PARTY · ${N.order.length}/8</b><button class="sm" id="pbLeave">Leave party</button></div>
   <div>${N.order.map(id => { const p = N.players[id] || {}; return `<div class="pm"><span>${N.hostId === id ? ic('crown', 15) : ''} ${esc(p.n)}${id === UID ? ' (you)' : ''}</span><span class="row" style="gap:4px">${tm ? `<span class="tb" style="background:${TCOL[p.team]}">${TNAME[p.team]}</span>` : ''}${N.host && tm ? `<button data-swap="${id}">Swap</button>` : (!N.host && id === UID && tm ? `<button data-swapme="1">Swap</button>` : '')}${N.host && id !== UID ? `<button data-kick="${id}">Kick</button>` : ''}</span></div>`; }).join('')}</div>
-  <div id="chatLog"></div><input id="chatIn" maxlength="80" placeholder="Chat with your party (Enter)">`;
-  $('pbCopy').onclick = copyCode; $('pbLeave').onclick = () => { leaveParty(); UI.sel = 'practice'; };
+  ${frBlock}<div id="chatLog"></div><input id="chatIn" maxlength="80" placeholder="Chat with your party (Enter)">`;
+  $('pbAdd').onclick = () => openFriends(); renderFriendsUI();
+  $('pbLeave').onclick = () => { leaveParty(); UI.sel = 'practice'; };
   box.querySelectorAll('[data-swap]').forEach(b => b.onclick = () => hostSwapTeam(b.dataset.swap)); box.querySelectorAll('[data-kick]').forEach(b => b.onclick = () => hostKick(b.dataset.kick));
   const sm = box.querySelector('[data-swapme]'); if (sm) sm.onclick = () => netSend({ t: 'team' });
   $('chatIn').onkeydown = e => { if (e.key === 'Enter') { const s = $('chatIn').value.trim(); if (s) netSend({ t: 'chat', s }); $('chatIn').value = ''; } };
@@ -157,7 +157,7 @@ function renderModes() {
     (p.ffa ? `<div class="opt">Bots ${segH('p.bots', nums(0, 1, 7), p.bots, inP)}</div>` : `<div class="opt">Your team ${segH('p.allies', [[0, 'Just you'], [1, '+1'], [2, '+2'], [3, '+3']], p.allies, inP)}</div><div class="opt">Enemy bots ${segH('p.enemies', nums(0, 1, 4), p.enemies, inP)}</div>`) +
     `<div class="opt">Difficulty ${segH('p.diff', Object.keys(DIFF).map(d => [d, d]), p.diff, inP)}</div><div class="fine">Practice gives XP + some coins. Kills/wins vs bots don't count on the leaderboard.</div>`;
   const pm = inP ? N.cfg.mode : 'ffa';
-  $('mPartyBody').innerHTML = (inP ? `<div>Party code <b class="pcode" style="font-size:22px">${esc(N.code)}</b></div>` : `<div class="sub">Create a party and send the code, or join one from the lobby.</div>`) +
+  $('mPartyBody').innerHTML = (inP ? `<div class="sub">Party of ${N.order.length}. Invite more friends from the party panel.</div>` : `<div class="sub">Make a party, then invite friends with one click from the Friends list.</div>`) +
     `<div class="opt">Mode ${segH('c.mode', Object.keys(MODES).map(k => [k, MODES[k].n]), pm, !(inP && host))}</div>` +
     (inP && N.cfg.mode === 'custom' ? `<div class="vs"><select data-o="c.ta" ${host ? '' : 'disabled'}>${[1, 2, 3, 4].map(n => `<option ${n === N.cfg.ta ? 'selected' : ''}>${n}</option>`).join('')}</select> VS <select data-o="c.tb" ${host ? '' : 'disabled'}>${[1, 2, 3, 4].map(n => `<option ${n === N.cfg.tb ? 'selected' : ''}>${n}</option>`).join('')}</select></div><div class="fine">Make any matchup like 2v3 or 1v3. Swap players between teams in the party panel.</div>` : '') +
     (inP ? '' : `<button id="mCreate">${ic('plus', 16)} Create party</button>`) + (inP && !host ? '<div class="fine">Only the party leader can change these.</div>' : '');
@@ -345,6 +345,7 @@ addEventListener('keydown', e => {
 function applySettings() { saveSet(); audioVolumes(); applyGfx(); $('fps').style.display = SET.fps ? '' : 'none'; document.documentElement.style.setProperty('--xcol', SET.xcol); document.querySelectorAll('#xh i,#xh b').forEach(x => x.style.background = SET.xcol); if (MATCH) cam.fov = SET.fov; }
 
 // ---------- profile + username ----------
+$('frBtn').onclick = () => openFriends();
 $('profBtn').onclick = () => { const rk = rankOf(PROF.rk.rp), st = PROF.stats; $('profBody').innerHTML = `<div style="font-family:var(--hd);font-size:30px">${esc(PROF.name)}</div><div style="color:${rk.c};font-weight:700">${ic('shield', 18)} ${rk.n} · ${PROF.rk.rp || 0} RP</div><div class="sub">LV ${lvl(statOf('xp'))} · ${statOf('kills')} kills · ${statOf('hs')} headshots · ${statOf('wins')} wins · K/D ${(statOf('kills') / Math.max(1, statOf('deaths'))).toFixed(2)}</div><div class="row"><button id="pfName">Change username</button><button id="pfOut">Sign out</button></div>`; $('pfName').onclick = () => { $('profOv').classList.remove('on'); askName(true); }; $('pfOut').onclick = signOut; $('profOv').classList.add('on'); void st; };
 function askName(canCancel) {
   return new Promise(res => {

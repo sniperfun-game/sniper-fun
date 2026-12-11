@@ -54,16 +54,19 @@ function buildFPGun() {
   gun.add(gPts); paintGun();
 }
 // rarity effects
-const RFX = { Common: null, Rare: { rate: 5, sz: .006, mode: 'spark', life: .6, emi: 0 }, Epic: { rate: 16, sz: .008, mode: 'rise', life: .9, emi: .22 }, Legendary: { rate: 30, sz: .009, mode: 'rise', life: 1, emi: .4 }, Mythic: { rate: 46, sz: .01, mode: 'swirl', life: 1.3, emi: .5 } };
-const GN = 64, gPos = new Float32Array(GN * 3), gCol = new Float32Array(GN * 3), gBase = new Float32Array(GN * 3), gVel = new Float32Array(GN * 3), gLife = new Float32Array(GN), gLmax = new Float32Array(GN).fill(1);
+const RFX = { Common: null, Rare: { rate: 14, sz: .007, mode: 'spark', life: .7, emi: .08 }, Epic: { rate: 45, sz: .009, mode: 'rise', life: 1, emi: .3 }, Legendary: { rate: 95, sz: .011, mode: 'rise', life: 1.1, emi: .5 }, Mythic: { rate: 150, sz: .012, mode: 'swirl', life: 1.4, emi: .6 } };
+const GN = 220, gPos = new Float32Array(GN * 3), gCol = new Float32Array(GN * 3), gBase = new Float32Array(GN * 3), gVel = new Float32Array(GN * 3), gLife = new Float32Array(GN), gLmax = new Float32Array(GN).fill(1);
 const gGeo = new THREE.BufferGeometry(); gGeo.setAttribute('position', new THREE.BufferAttribute(gPos, 3)); gGeo.setAttribute('color', new THREE.BufferAttribute(gCol, 3));
-const gPts = new THREE.Points(gGeo, new THREE.PointsMaterial({ size: .008, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); gPts.frustumCulled = false;
+const gPts = new THREE.Points(gGeo, new THREE.PointsMaterial({ size: .008, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, map: glowTex('#ffffff') })); gPts.frustumCulled = false;
+let gGlow = null, gRing = [];
 let gCfg = null, gAcc = 0; const tmpC = new THREE.Color();
 const curGun = () => gunById(PROF.eq.g);
 function gunFx(dt, T) {
   const s = curGun();
   if (!gCfg || !gunRoot.visible) { gPts.visible = false; gMat.emissiveIntensity = 0; return; }
   gPts.visible = true; if (s.r === 'Mythic') gMat.emissive.setHSL((T * .12) % 1, .9, .5);
+  if (gGlow) { gGlow.material.opacity = .4 + Math.sin(T * 4) * .15; gGlow.material.rotation = T; }
+  gRing.forEach((r, i) => { r.rotation.y = T * 2 + i; r.rotation.x = T * 1.3 + i * 2; r.material.color.setHSL((T * .25 + i * .33) % 1, 1, .6); r.scale.setScalar(1 + Math.sin(T * 3 + i) * .15); });
   gMat.emissiveIntensity = gCfg.emi * (.7 + .3 * Math.sin(T * 3)); gAcc += dt * gCfg.rate;
   while (gAcc >= 1) {
     gAcc--; for (let i = 0; i < GN; i++) if (gLife[i] <= 0) {
@@ -88,6 +91,10 @@ function paintGun() {
   const s = curGun(); if (gunTex) gunTex.dispose(); gunTex = new THREE.CanvasTexture(patCanvas(s, 128)); gMat.map = gunTex; gMat.color.set('#fff');
   gCfg = RFX[s.r]; gMat.emissiveMap = gCfg && gCfg.emi ? gunTex : null; gMat.emissive.set(gCfg && gCfg.emi ? s.c : '#000'); gMat.emissiveIntensity = 0; gMat.needsUpdate = true;
   gLife.fill(0); gCol.fill(0); gAcc = 0; if (gCfg) gPts.material.size = gCfg.sz; lensM.color.set(shadeHex(s.c2, -.3));
+  if (gGlow) { gun.remove(gGlow); gGlow = null; } for (const r of gRing) gun.remove(r); gRing = [];
+  const ri = RORD.indexOf(s.r);
+  if (ri >= 2) { gGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(ri >= 3 ? s.c2 : RAR[s.r]), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: .55, fog: false })); gGlow.scale.set(ri >= 3 ? .5 : .32, ri >= 3 ? .5 : .32, 1); gGlow.position.set(0, .01, flash ? flash.position.z + .08 : -1); gun.add(gGlow); }
+  if (ri >= 4) for (let i = 0; i < 3; i++) { const r = new THREE.Mesh(new THREE.TorusGeometry(.055, .0035, 6, 32), new THREE.MeshBasicMaterial({ color: '#fff', transparent: true, opacity: .8, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); r.position.set(0, .01, -.4 - i * .22); gun.add(r); gRing.push(r); }
 }
 gunRoot.scale.setScalar(.72);
 const HIP = new THREE.Vector3(.13, -.18, -.45), ADS = new THREE.Vector3(0, -.069, -.24);
