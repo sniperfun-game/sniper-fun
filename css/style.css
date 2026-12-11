@@ -213,3 +213,7 @@ button.sm{min-height:30px;padding:0 10px;font-size:14px}
 #invites{position:fixed;right:16px;top:74px;z-index:80;display:grid;gap:8px;width:min(340px,calc(100% - 32px))}
 .invite{position:relative;background:var(--panel2);border:2px solid var(--acc);border-radius:8px;padding:12px 14px;box-shadow:0 10px 30px rgba(0,0,0,.5);animation:in .25s;overflow:hidden}
 .invite .ivT{margin-bottom:8px}.ivBar{position:absolute;left:0;bottom:0;height:3px;background:var(--acc);animation:ivb 30s linear forwards}@keyframes ivb{from{width:100%}to{width:0}}
+
+#rtime{position:absolute;top:12px;left:calc(50% + 200px);font-family:var(--hd);font-size:22px;background:rgba(6,14,36,.65);padding:6px 12px;border-radius:6px;border:1px solid var(--line)}#rtime:empty{display:none}#rtime.low{color:#ff6b5b;animation:sh2 1s infinite}
+.pop{position:absolute;left:50%;top:calc(50% + 40px);transform:translateX(-50%);font-family:var(--hd);font-size:22px;color:#ffd24a;text-shadow:0 2px 3px #000;display:flex;gap:10px;align-items:center;animation:popup 1.5s ease-out forwards;pointer-events:none}.pop span{color:#7fd6ff;display:flex;gap:4px;align-items:center}
+@keyframes popup{0%{opacity:0;transform:translate(-50%,10px) scale(.8)}15%{opacity:1;transform:translate(-50%,0) scale(1.1)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-30px)}}
