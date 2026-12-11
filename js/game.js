@@ -5,7 +5,7 @@ let state = 'menu', MATCH = null, MYID = 'me', T = 0, EVS = [];
 const ACT = new Map();
 const hasEv = k => EVS.includes(k);
 const P = { x: 0, z: -50, y: 0, vx: 0, vz: 0, vy: 0, yaw: Math.PI, pitch: 0, alive: true, ground: true, lean: 0, stam: 1, stamWait: 0, sprint: false, slideT: 0, slideCd: 0, dip: 0 };
-const BOLT = 1.25; let boltT = 0, boltMax = BOLT, dblShot = 0, lastScopedT = -9, aimHeld = false, rmbHeld = false, ads = 0, wasScoped = false, recoil = 0, breath = 1, eyeH = 1.62;
+const BOLT = 1.25, ROUND_T = 120, REVEAL_T = 75; let roundClock = 0, pingT = 0; let boltT = 0, boltMax = BOLT, dblShot = 0, lastScopedT = -9, aimHeld = false, rmbHeld = false, ads = 0, wasScoped = false, recoil = 0, breath = 1, eyeH = 1.62;
 let keys = {}, locked = false, leanLatch = 0, stepAcc = 0, countT = 0, lastBeep = 0, streak = 0, killerPos = null, between = 0, carryK = 0, sprK = 0, slK = 0, rollK = 0, specId = null, specFirst = false, specT = 0, fovK = 0, deathT = 0;
 const ray = new THREE.Raycaster();
 const keyDown = a => !!keys[KB(a)];
@@ -52,7 +52,8 @@ function updTags() {
   const me = meAct();
   for (const a of ACT.values()) {
     if (!a.mesh || !a.mesh.userData.tag) continue; const mate = isTeamMode() && me && a.team === me.team;
-    a.mesh.userData.tag.visible = a.alive && SET.tags && (mate || !MATCH.hideTags) && !(specFirst && specId === a.id);
+    if (!mate && a.alive && (T - (a.losT || 0) > .2)) { a.losT = T + Math.random() * .1; const c = cam.position; a.tagSeen = segHit(c.x, c.y, c.z, a.x, (a.y || 0) + 1.7, a.z, .1) > 1; }
+    a.mesh.userData.tag.visible = a.alive && SET.tags && (mate || (!MATCH.hideTags && a.tagSeen !== false) || (!P.alive && specId)) && !(specFirst && specId === a.id);
     const hs = a.mesh.userData.headScale || 1; a.mesh.userData.tag.position.y = 2.25 + (hs - 1) * .25;
   }
 }
@@ -198,11 +199,12 @@ function challenge(id, n) {
   saveSoon();
 }
 function myKill(hs, flags) {
-  streak++; reward(hs ? 'hs' : 'kill');
+  streak++; reward(hs ? 'hs' : 'kill'); { const [c, x] = REW[hs ? 'hs' : 'kill'], m = botMult(); popReward(Math.round(c * m), Math.round(x * m)); }
   if (MATCH.online) { addStat('kills', 1); if (hs) addStat('hs', 1); }
   challenge('kills', 1); if (hs) challenge('hs', 1); if (flags && flags.slide) challenge('slidek', 1); if (flags && flags.dist >= 60) challenge('longk', 1);
   if (streak >= 2) { const t = ['', '', 'DOUBLE KILL', 'TRIPLE KILL', 'QUAD KILL', 'UNSTOPPABLE'][Math.min(streak, 5)]; setTimeout(() => { sub2(t); sfx('streak'); }, 350); } else if (hs) sub2('HEADSHOT');
 }
+function popReward(c, x) { const d = document.createElement('div'); d.className = 'pop'; d.innerHTML = `${c ? ic('coin', 18) + ' +' + c : ''} <span>${ic('star', 16)} +${x} XP</span>`; $('hud').appendChild(d); setTimeout(() => d.remove(), 1500); }
 function myDeath() { if (MATCH.online) addStat('deaths', 1); streak = 0; P.alive = false; aimHeld = false; deathT = 0; specId = null; flashHit(); sfx('death'); }
 function onKillShown(kId, vId, hs, flags) {
   const k = ACT.get(kId), v = ACT.get(vId); if (v) { v.alive = false; if (v.mesh) { setDead(v.mesh, true); v.mesh.userData.glint.visible = false; } }
@@ -240,7 +242,8 @@ function placeAll(spawns) {
   const s = spawns[MYID]; if (s) Object.assign(P, { x: s[0], z: s[1], y: 0, vx: 0, vz: 0, vy: 0, yaw: s[2], pitch: 0, alive: true, lean: 0, stam: 1, sprint: false, slideT: 0 });
   else P.alive = false;
 }
-function startCount() { state = 'count'; countT = 3; lastBeep = 4; killerPos = null; P.vy = 0; P.lean = 0; leanLatch = 0; dblShot = 0; boltMax = BOLT; boltT = 0; specId = null; specFirst = false; banner(''); }
+function teamHint() { if (!MATCH || !MATCH.teamMode || EVS.length && $('banner').textContent) return; const me = meAct(); if (me) banner('YOU ARE ' + TNAME[me.team] + ' TEAM', TCOL[me.team]); }
+function startCount() { roundClock = 0; pingT = 0; state = 'count'; countT = 3; lastBeep = 4; killerPos = null; P.vy = 0; P.lean = 0; leanLatch = 0; dblShot = 0; boltMax = BOLT; boltT = 0; specId = null; specFirst = false; banner(''); }
 function roundIntro(chgMap, newEv) {
   const t = [chgMap ? 'MAP: ' + MP.n.toUpperCase() : '', ...EVS.map(e => EVENTS[e].d)].filter(Boolean).join('  ·  ');
   if (t) sub2(t, newEv ? '#fff' : '#ffd24a', 3.4);
@@ -253,6 +256,8 @@ function beginMatch(cfg) {
   buildFPGun(); $('kf').innerHTML = ''; streak = 0; P.alive = true;
   hideAllOverlays(); $('hud').style.display = 'block'; $('lobbyUI').style.display = 'none'; state = 'count';
   goFullscreen().then(() => lock()); lock(); ambience(MP && MP.amb);
+  let seen = 0; try { seen = +localStorage.getItem('sf2tut') || 0; localStorage.setItem('sf2tut', seen + 1); } catch (e) { }
+  if (seen < 2) { $('ctrls').style.display = 'none'; toggleCtrls(); setTimeout(() => { $('ctrls').style.display = 'none'; }, 12000); sub2('WASD move · Tab sprint · Shift scope · Click fire · H controls', '#fff', 6); }
 }
 function endMatchCleanup() {
   state = 'menu'; clearActors(); MATCH = null; EVS = []; cv.style.filter = ''; applyEvents([]); $('hud').style.display = 'none'; aimHeld = false;
@@ -280,7 +285,7 @@ function localRound(first) {
   MATCH.round++; const prev = MAPK;
   if (!first && MATCH.rotate) buildMap(MAPKEYS.filter(k => k !== MAPK)[Math.floor(Math.random() * (MAPKEYS.length - 1))]);
   let newEv = false; if (MATCH.ev !== 'off' && (MATCH.ev === 'chaos' || MATCH.round % 2 === 1)) { applyEvents(rollEvents(EVS, MATCH.ev === 'chaos')); newEv = true; } else if (MATCH.ev === 'off') applyEvents([]); else applyEvents(EVS);
-  placeAll(makeSpawns([...ACT.values()], MATCH.teamMode)); startCount(); roundIntro(!first && prev !== MAPK, newEv); renderHud();
+  placeAll(makeSpawns([...ACT.values()], MATCH.teamMode)); startCount(); roundIntro(!first && prev !== MAPK, newEv); renderHud(); teamHint();
   if (!first) ambience(MP.amb);
 }
 function localKill(k, v, hs, flags) {
@@ -495,6 +500,13 @@ function gameFrame(dt) {
   gunFx(dt, T);
   // --- me as an actor (for bots / spectating / hud) ---
   const me = meAct(); if (me) Object.assign(me, { x: P.x, y: P.y, z: P.z, yaw: P.yaw, pitch: P.pitch, lean: P.lean, alive: P.alive, sp: hsp, flags: (sliding ? 1 : 0) | (P.ground ? 0 : 2) | (P.sprint ? 4 : 0) | (scoped ? 8 : 0) });
+  // --- round timer: after 75s everyone gets pinged, at 120s the round is a draw ---
+  if (state === 'play') {
+    roundClock += dt; const left = Math.max(0, ROUND_T - roundClock);
+    setTimer(left);
+    if (roundClock > REVEAL_T) { pingT -= dt; if (pingT <= 0) { pingT = 3; revealPing(); if (roundClock - REVEAL_T < 3.1) { sub2('ENEMIES REVEALED — FIND THEM!', '#ff6b5b', 2.5); sfx('event'); } } }
+    if (!MATCH.online && roundClock >= ROUND_T) { state = 'between'; between = 2.8; aimHeld = false; banner("TIME'S UP — NO WINNER", '#cfd6df'); renderHud(); }
+  } else setTimer(-1);
   // --- countdown / rounds ---
   if (state === 'count') { countT -= dt; const n = Math.ceil(countT); if (n !== lastBeep && n > 0) { lastBeep = n; sfx('beep', 1); $('count').textContent = n; } if (countT <= 0) { state = 'play'; sfx('beep', 2); banner(''); $('count').textContent = 'GO'; setTimeout(() => { if ($('count').textContent === 'GO') $('count').textContent = ''; }, 600); } }
   else if (state !== 'play' && $('count').textContent !== 'GO') $('count').textContent = '';
@@ -514,6 +526,14 @@ function gameFrame(dt) {
   }
   updTags();
   $('ftHint').textContent = locked ? '' : 'Click to aim';
+}
+function setTimer(left) { const el = $('rtime'); if (left < 0) { if (el.textContent) el.textContent = ''; return; } const t = Math.ceil(left), txt = Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); if (el.textContent !== txt) { el.textContent = txt; el.classList.toggle('low', t <= 45); } }
+function revealPing() {
+  const me = meAct();
+  for (const a of ACT.values()) {
+    if (!a.alive || a.id === MYID || !enemyOf(me, a)) continue;
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex('#ff3040'), blending: THREE.AdditiveBlending, depthTest: false, depthWrite: false, transparent: true })); s.position.set(a.x, (a.y || 0) + 2.4, a.z); s.scale.set(2.4, 2.4, 1); s.renderOrder = 20; scene.add(s); fxs.push({ o: s, t: 1.6, T: 1.6, k: 'fade' });
+  }
 }
 let lastMX = 0, lastMY = 0; addEventListener('mousemove', e => { if (locked) { lastMX += e.movementX; lastMY += e.movementY; } });
 const barState = {};

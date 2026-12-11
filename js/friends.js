@@ -61,6 +61,7 @@ function showInvite(from, v) {
 // ---------- UI ----------
 function friendRows(max) {
   const ids = Object.keys(FR.list).sort((a, b) => (isOnline(b) - isOnline(a)) || String(FR.list[a].n).localeCompare(FR.list[b].n));
+  if (!UID) return '<div class="fine" style="margin:4px 0">Sign in with Google to add friends and play together.</div>';
   if (!ids.length) return '<div class="fine" style="margin:4px 0">No friends yet — tap <b>Add friends</b>.</div>';
   return ids.slice(0, max || 99).map(id => {
     const on = isOnline(id), p = FR.pres[id] || {}, inMine = N.ref && N.order.includes(id);

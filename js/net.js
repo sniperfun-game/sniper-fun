@@ -42,7 +42,7 @@ const coinsShown = () => PROF.coins + pendCoins;
 function giveCoins(n) { n = Math.round(n); if (n > 0) { pendCoins += n; refreshCoins(); } }
 function addStat(k, n) { if (k in pendStats) pendStats[k] += n; if (k === 'xp') onXpChange(); }
 // try to sync pending coin + stat gains (the database rules only allow small, spaced-out gains)
-const COIN_GAP = 31000, COIN_MAX = 600, STAT_GAP = 21000, STAT_CAP = { kills: 30, deaths: 30, wins: 1, matches: 1, hs: 30, xp: 3000 };
+const COIN_GAP = 61000, COIN_MAX = 400, STAT_GAP = 61000;
 let flushing = false;
 function flush() {
   if (OFFLINE) { if (pendCoins) { PROF.coins += pendCoins; pendCoins = 0; refreshCoins(); } for (const k in pendStats) { PROF.stats[k] = (PROF.stats[k] || 0) + pendStats[k]; pendStats[k] = 0; } offlineSave(); return; }
@@ -52,10 +52,12 @@ function flush() {
     qWrite(() => uref().update({ coins: nc, ct: TS(), t: TS() }).then(() => { PROF.coins = nc; PROF.ct = srvNow(); pendCoins -= amt; refreshCoins(); })).finally(() => { flushing = false; });
     return;
   }
-  const any = Object.keys(pendStats).some(k => pendStats[k] > 0);
-  if (any && now - (PROF.stats.st || 0) > STAT_GAP + 1500) {
-    const ns = Object.assign({}, PROF.stats), take = {};
-    for (const k in pendStats) { const a = Math.min(STAT_CAP[k], pendStats[k]); take[k] = a; ns[k] = (ns[k] || 0) + a; }
+  // kills / headshots / wins only sync together with a finished match (the database rules require it)
+  const ready = pendStats.xp > 0 || pendStats.deaths > 0 || pendStats.matches > 0;
+  if (ready && now - (PROF.stats.st || 0) > STAT_GAP + 1500) {
+    const ns = Object.assign({}, PROF.stats), take = { xp: Math.min(2500, pendStats.xp), deaths: Math.min(40, pendStats.deaths), matches: 0, kills: 0, hs: 0, wins: 0 };
+    if (pendStats.matches > 0) { take.matches = 1; take.kills = Math.min(40, pendStats.kills); take.hs = Math.min(take.kills, pendStats.hs, 40); take.wins = Math.min(1, pendStats.wins); }
+    for (const k in take) ns[k] = (ns[k] || 0) + take[k];
     ns.st = TS(); flushing = true;
     qWrite(() => uref().update({ stats: ns, t: TS() }).then(() => { for (const k in take) { PROF.stats[k] = (PROF.stats[k] || 0) + take[k]; pendStats[k] -= take[k]; } PROF.stats.st = srvNow(); })).finally(() => { flushing = false; });
   }
@@ -90,12 +92,12 @@ async function loadProfile(user) {
     let old = null; try { old = JSON.parse(localStorage.getItem('sniperFun') || 'null'); } catch (e) { }
     const first = (user.displayName || '').split(' ')[0].replace(/[^A-Za-z0-9_ ]/g, '').slice(0, 14);
     v = newProfile((old && old.name) || first || 'Player');
-    if (old) { v.coins = Math.min(3000, Math.max(300, old.coins | 0)); for (const id of (old.owned || [])) if (ITEMS['g_' + id]) v.owned['g_' + id] = 1; if (old.eq && ITEMS['g_' + old.eq]) v.eq.g = old.eq; }
+    if (old) { v.coins = Math.min(1500, Math.max(300, old.coins | 0)); for (const id of (old.owned || [])) if (ITEMS['g_' + id]) v.owned['g_' + id] = 1; if (old.eq && ITEMS['g_' + old.eq]) v.eq.g = old.eq; }
     const w = Object.assign({}, v, { t: TS(), ct: 0 }); w.stats = Object.assign({}, v.stats, { st: 0 });
     await ref.set(w); v.isNew = true;
   }
   PROF = Object.assign(newProfile(v.name), v); PROF.stats = Object.assign(newProfile().stats, v.stats || {}); PROF.rk = Object.assign(newProfile().rk, v.rk || {});
-  PROF.pass = Object.assign(newProfile().pass, v.pass || {}); PROF.daily = Object.assign(newProfile().daily, v.daily || {}); PROF.owned = Object.assign({ c_ray: 1, c_mia: 1, h_none: 1, h_cap: 1, g_field: 1 }, v.owned || {});
+  PROF.pass = Object.assign(newProfile().pass, v.pass || {}); PROF.daily = Object.assign(newProfile().daily, v.daily || {}); PROF.owned = Object.assign({ c_ray: 1, c_mia: 1, h_none: 1, h_cap: 1, g_field: 1 }, v.owned || {}); for (const k in PROF.owned) if (!ITEMS[k]) delete PROF.owned[k];
   PROF.eq = Object.assign({ c: 'ray', h: 'none', g: 'field' }, v.eq || {});
   for (const s of ['c', 'h', 'g']) if (!PROF.owned[s + '_' + PROF.eq[s]]) PROF.eq[s] = { c: 'ray', h: 'none', g: 'field' }[s];
   return v.isNew;
@@ -115,10 +117,10 @@ function writeResult(mid, winner) { if (!db || !UID) return Promise.resolve(); r
 async function claimRankWin(mid) {
   if (!db || !UID) return; const s = await db.ref('results/' + mid).once('value'); const v = s.val();
   if (!v || v.w !== UID || PROF.rk.m === mid) return false;
-  const rk = { rp: (PROF.rk.rp || 0) + RANK_WIN, m: mid, w: (PROF.rk.w || 0) + 1, l: PROF.rk.l || 0 };
-  await qWrite(() => uref().update({ rk, t: TS() }).then(() => { PROF.rk = rk; })); return true;
+  const rk = { rp: (PROF.rk.rp || 0) + RANK_WIN, m: mid, w: (PROF.rk.w || 0) + 1, l: PROF.rk.l || 0, rt: TS() };
+  let ok = false; await qWrite(() => uref().update({ rk, t: TS() }).then(() => { PROF.rk = Object.assign({}, rk, { rt: srvNow() }); ok = true; })); return ok;
 }
-async function applyRankLoss(mid) { const rk = { rp: Math.max(0, (PROF.rk.rp || 0) - RANK_LOSS), m: mid, w: PROF.rk.w || 0, l: (PROF.rk.l || 0) + 1 }; await qWrite(() => uref().update({ rk, t: TS() }).then(() => { PROF.rk = rk; })); }
+async function applyRankLoss(mid) { const rk = { rp: Math.max(0, (PROF.rk.rp || 0) - RANK_LOSS), m: mid, w: PROF.rk.w || 0, l: (PROF.rk.l || 0) + 1 }; if (PROF.rk.rt) rk.rt = PROF.rk.rt; await qWrite(() => uref().update({ rk, t: TS() }).then(() => { PROF.rk = rk; })); }
 
 function startOffline() {
   OFFLINE = true; UID = null; let v = null; try { v = JSON.parse(localStorage.getItem('sf2offline') || 'null'); } catch (e) { }

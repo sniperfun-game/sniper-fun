@@ -119,7 +119,7 @@ function renderParty() {
 }
 function renderChat() { const el = $('chatLog'); if (!el) return; el.innerHTML = N.chat.map(c => c.sys ? `<div class="sys">${esc(c.s)}</div>` : `<div><b>${esc(c.n)}:</b> ${esc(c.s)}</div>`).join(''); el.scrollTop = 1e6; }
 function renderQueue() { renderParty(); }
-function partyCfgFromPrac() { const p = UI.prac; return { mode: p.ffa ? 'ffa' : '1v1', ta: 2, tb: 2, first: p.first, ev: p.ev, tags: p.hideTags, map: p.map }; }
+function partyCfgFromPrac() { const p = UI.prac; return { mode: 'ffa', ta: 2, tb: 2, first: p.first, ev: p.ev, tags: p.hideTags, map: p.map }; }
 function modeTitle() {
   if (Q.on || UI.sel === 'ranked') return ['RANKED', 'Ranked 1v1', `${rankOf(PROF.rk.rp).n} · ${PROF.rk.rp || 0} RP · first to 5, no events`];
   if (N.ref) { const c = N.cfg, tm = teamSizes(); return ['PARTY', c.mode === 'custom' ? `Custom ${c.ta}v${c.tb}` : MODES[c.mode].n, `${tm ? tm[0] + ' vs ' + tm[1] : 'Everyone vs everyone'} · first to ${c.first} · events ${c.ev}${c.tags ? ' · no name tags' : ''} · ${c.map === 'rotate' ? 'map rotation' : MAPS[c.map].n}`]; }
@@ -216,18 +216,22 @@ function openItem(key) {
   else act = `<div class="sub">Get it from: <b>${sourceOf(it)}</b>${it.pass ? '' : it.kind === 'g' ? ' (or when it shows up in the shop)' : ' — check back, the shop changes every day.'}</div>`;
   $('itBody').innerHTML = `<div class="r-${it.r}" style="border-radius:8px;display:grid;place-items:center;padding:10px;margin:10px 0">${it.kind === 'g' ? `<img alt="" src="${sniperURL(it, 840, 246)}" style="width:100%">` : `<img alt="" src="${portrait(key, 300, 380)}" style="height:340px">`}</div>${it.kind === 'h' ? '<div class="fine">Hats are cosmetic only — they have no hitbox.</div>' : ''}<div class="row c" style="margin-top:10px">${act}</div><div class="err" id="itErr"></div>`;
   const eb = $('itEquip'); if (eb) eb.onclick = () => { equip(it); $('itemOv').classList.remove('on'); };
-  const bb = $('itBuy'); if (bb) bb.onclick = async () => { bb.disabled = true; const r = await spendCoins(priceOf(key), { ['owned/' + key]: 1 }); if (r.ok) { PROF.owned[key] = 1; sfx('buy'); toast('Unlocked ' + it.n + '!'); openItem(key); renderShop(); } else { $('itErr').textContent = r.why; bb.disabled = false; } };
+  const bb = $('itBuy'); if (bb) bb.onclick = async () => { if (!bb.dataset.sure) { bb.dataset.sure = 1; bb.innerHTML = `Tap again to buy · ${priceOf(key).toLocaleString()}`; bb.style.filter = 'hue-rotate(-30deg)'; setTimeout(() => { if (bb.isConnected && bb.dataset.sure) { delete bb.dataset.sure; bb.innerHTML = `${ic('coin', 22)} Buy · ${priceOf(key).toLocaleString()}`; bb.style.filter = ''; } }, 4000); return; } bb.disabled = true; const r = await spendCoins(priceOf(key), { ['owned/' + key]: 1 }); if (r.ok) { PROF.owned[key] = 1; sfx('buy'); toast('Unlocked ' + it.n + '!'); openItem(key); renderShop(); } else { $('itErr').textContent = r.why; bb.disabled = false; } };
   $('itemOv').classList.add('on');
 }
 
 // ---------- BATTLE PASS ----------
-function grantPassItem(key) { if (!PROF.owned[key]) { PROF.owned[key] = 1; saveFields({ ['owned/' + key]: 1 }); toast('Battle pass reward: ' + ITEMS[key].n); } }
 function passClaim() {
-  if (!UID && !PROF) return; const tier = passTier(statOf('xp')); let changed = false;
-  for (let t = (PROF.pass.f || 0) + 1; t <= tier; t++) { const r = PASS.free[t]; if (r) { if (r.coins) giveCoins(r.coins); if (r.item) grantPassItem(r.item); } PROF.pass.f = t; changed = true; }
-  if (PROF.pass.p) for (let t = (PROF.pass.q || 0) + 1; t <= tier; t++) { const r = PASS.prem[t]; if (r.coins) giveCoins(r.coins); if (r.item) grantPassItem(r.item); PROF.pass.q = t; changed = true; }
-  if (changed) saveFields({ pass: PROF.pass });
+  if (!PROF) return; const tier = passTier(statOf('xp')), synced = passTier(PROF.stats.xp || 0); let changed = false; const upd = {}, got = [];
+  // only claim up to the tier the server already knows about, so the database rules accept it
+  const cap = OFFLINE ? tier : synced;
+  for (let t = (PROF.pass.f || 0) + 1; t <= cap; t++) { const r = PASS.free[t]; if (r) { if (r.coins) giveCoins(r.coins); if (r.item && !PROF.owned[r.item]) { upd['owned/' + r.item] = 1; got.push(r.item); } } PROF.pass.f = t; changed = true; }
+  if (PROF.pass.p) for (let t = (PROF.pass.q || 0) + 1; t <= cap; t++) { const r = PASS.prem[t]; if (r.coins) giveCoins(r.coins); if (r.item && !PROF.owned[r.item]) { upd['owned/' + r.item] = 1; got.push(r.item); } PROF.pass.q = t; changed = true; }
+  if (!changed) return;
+  for (const k of got) { PROF.owned[k] = 1; toast('Battle pass reward: ' + ITEMS[k].n); }
+  upd['pass/f'] = PROF.pass.f; upd['pass/q'] = PROF.pass.q; saveFields(upd);
 }
+setInterval(() => { if (UID || OFFLINE) passClaim(); }, 5000);
 let lastLvl = 0;
 function onXpChange() { const L = lvl(statOf('xp')); if (lastLvl && L > lastLvl) { sub2('LEVEL UP!  LV ' + L, '#7fd6ff', 2.4); sfx('lvl'); } lastLvl = L; passClaim(); if (state === 'menu') renderAll(); }
 function rwCell(r, got, locked) {

@@ -25,7 +25,7 @@ function startPresence() {
     const v = s.val() || {}; for (const id in v) {
       if (id === UID) continue; const a = ACT.get(id), q = v[id]; if (!Array.isArray(q)) continue;
       const x = +q[0] || 0, z = +q[1] || 0, y = +q[4] || 0;
-      if (N.host) { const tr = N.track[id] || (N.track[id] = { x, z, t: Date.now(), sus: 0 }); const dt = (Date.now() - tr.t) / 1000; if (dt > 0 && Math.hypot(x - tr.x, z - tr.z) / dt > 18 && dt < 2) tr.sus = Date.now(); Object.assign(tr, { x, z, y, t: Date.now(), yaw: +q[2] || 0, lean: clamp(+q[6] || 0, -1, 1) }); }
+      if (N.host) { const tr = N.track[id] || (N.track[id] = { x, z, t: Date.now(), sus: 0 }); const dt = (Date.now() - tr.t) / 1000; if (dt > .05 && Math.hypot(x - tr.x, z - tr.z) / dt > 14.5 && dt < 2 && Math.hypot(x - tr.x, z - tr.z) < 30) tr.sus = Date.now(); if (Math.hypot(x - tr.x, z - tr.z) >= 30 && dt < 2) tr.sus = Date.now(); Object.assign(tr, { x, z, y, t: Date.now(), yaw: +q[2] || 0, lean: clamp(+q[6] || 0, -1, 1) }); }
       if (!a) continue; a.tx = clamp(x, -HALF, HALF); a.tz = clamp(z, -HALF, HALF); a.tyaw = +q[2] || 0; a.tpitch = clamp(+q[3] || 0, -1.5, 1.5); a.ty = clamp(y, 0, 8); a.flags = (+q[5] || 0) & 15; a.lean = clamp(+q[6] || 0, -1, 1);
     }
   });
@@ -168,13 +168,17 @@ function hostRound(first) {
   let newEv = false; if (N.cfg.ev !== 'off' && (N.cfg.ev === 'chaos' || N.round % 2 === 1)) { N.evs = rollEvents(N.evs, N.cfg.ev === 'chaos'); newEv = true; } if (N.cfg.ev === 'off' || N.ranked) N.evs = [];
   N.alive = {}; for (const id of N.order) N.alive[id] = true; N.shots = {}; N.roundOver = false; N.roundStart = Date.now();
   const spawns = makeSpawns(N.order.map(id => ({ id, team: N.players[id].team })), N.teamMode);
+  clearTimeout(N.rTimer); const rn = N.round; N.rTimer = setTimeout(() => { if (N.inMatch && N.round === rn) hostEndRound(null); }, (ROUND_T + 3.2) * 1000);
   broadcast({ t: 'round', mid: N.mid, n: N.round, first: !!first, newEv, map: N.map, evs: N.evs, spawns, scores: N.scores, kills: N.kills, cfg: { teamMode: N.teamMode, first: N.cfg.first, hideTags: !!N.cfg.tags, ranked: N.ranked, mode: N.cfg.mode }, players: Object.fromEntries(N.order.map((id, i) => [id, { n: N.players[id].n, team: N.players[id].team, look: N.players[id].look, col: PCOL[i % 8] }])) });
 }
 function hostCheckRound() {
   if (!N.inMatch || N.roundOver) return;
   const alive = new Set(N.order.filter(id => N.alive[id]).map(scoreKeyId)); if (alive.size > 1) return;
-  N.roundOver = true; const w = [...alive][0]; if (w) N.scores[w]++;
-  broadcast({ t: 'rend', w: w || null, scores: N.scores });
+  hostEndRound([...alive][0]);
+}
+function hostEndRound(w) {
+  if (N.roundOver) return; N.roundOver = true; clearTimeout(N.rTimer); if (w) N.scores[w]++;
+  broadcast({ t: 'rend', w: w || null, scores: N.scores, draw: !w });
   setTimeout(() => {
     N.roundOver = false; if (!N.inMatch) return;
     const top = Object.keys(N.scores).find(k => N.scores[k] >= N.cfg.first);
@@ -196,6 +200,9 @@ function hostValidHit(from, m) {
   const s = N.evs.includes('tiny') ? .62 : 1;
   // the shot's end point must be near the victim (or explosion radius)
   const b = sh.b; const dB = Math.hypot(b[0] - V.x, b[2] - V.z); if (dB > (N.evs.includes('explosive') ? 3.4 : 2.6)) return false;
+  const head = N.evs.includes('bighead') ? 1.3 : 1.45; // a headshot must actually land at head height
+  if (!N.evs.includes('explosive') && (b[1] < (V.y || 0) - .3 || b[1] > (V.y || 0) + 2.6 * s)) return false;
+  if (m.hs && b[1] < (V.y || 0) + head * s) m.hs = false;
   if (N.evs.includes('explosive')) { sh.used = true; return true; }
   // line of sight from the shooter (with lean) to some part of the victim, using the same cover boxes everyone has
   const eyes = [0, -1, 1].map(l => ({ x: A.x + Math.cos(A.yaw) * l * .5, y: (A.y || 0) + 1.62 * s, z: A.z - Math.sin(A.yaw) * l * .5 }));
@@ -206,16 +213,17 @@ function hostValidHit(from, m) {
 function hostHandle(from, m) {
   if (!m || typeof m !== 'object') return; const p = N.players[from];
   if (m.t === 'hello') {
-    if (p) { p.n = cleanName(m.n); p.look = cleanLook(m.look); p.joined = Date.now(); if (N.inMatch && N.lastRound) sendTo(from, Object.assign({}, N.lastRound, { late: true, alive: N.alive })); broadcast(lobbyPayload()); return; }
+    if (p) { p.n = cleanName(m.n); p.look = cleanLook(m.look); p.joined = Date.now(); verifyLook(from); if (N.inMatch && N.lastRound) sendTo(from, Object.assign({}, N.lastRound, { late: true, alive: N.alive })); broadcast(lobbyPayload()); return; }
     if (N.order.length >= MAXP) { sendTo(from, { t: 'kick', why: 'Party is full (8 max).' }); return; }
     if (N.ranked && N.order.length >= 2) { sendTo(from, { t: 'kick', why: 'That ranked match is full.' }); return; }
-    addPlayer(from, m.n, m.look); if (N.ranked) N.players[from].ready = true;
+    addPlayer(from, m.n, m.look); verifyLook(from); if (N.ranked) N.players[from].ready = true;
     if (N.inMatch) { if (N.teamMode) { const c = [0, 0]; for (const id of N.order) if (id !== from) c[N.players[id].team]++; N.players[from].team = c[0] <= c[1] ? 0 : 1; } else N.players[from].team = N.order.length; N.alive[from] = false; if (!N.teamMode) N.scores[from] = 0; if (N.lastRound) sendTo(from, Object.assign({}, N.lastRound, { late: true, alive: N.alive })); }
     broadcast(lobbyPayload()); broadcast({ t: 'chat', from: '', s: N.players[from].n + ' joined the party.' });
     if (N.ranked && N.order.length === 2 && !N.inMatch) setTimeout(() => { if (N.host && !N.inMatch && N.order.length === 2) hostStart(); }, 1500);
     return;
   }
   if (!p) return;
+  if (m.t === 'hello' || m.t === 'look') verifyLook(from);
   if (m.t === 'ready') { p.ready = !!m.v; broadcast(lobbyPayload()); return; }
   if (m.t === 'look') { p.look = cleanLook(m.look); broadcast(lobbyPayload()); return; }
   if (m.t === 'team') { if (!N.inMatch && teamSizes()) { p.team = 1 - p.team; broadcast(lobbyPayload()); } return; }
@@ -233,6 +241,11 @@ function hostHandle(from, m) {
   }
 }
 
+// skins/name come from the player's saved profile (the database rules make sure they own them), not from what their client claims
+function verifyLook(id) {
+  if (!db || id === UID) return;
+  db.ref('users/' + id).once('value').then(sn => { const v = sn.val(); const p = N.players[id]; if (!v || !p || !N.host) return; const L = cleanLook(v.eq), n = cleanName(v.name); if (JSON.stringify(L) !== JSON.stringify(p.look) || n !== p.n) { p.look = L; p.n = n; broadcast(lobbyPayload()); } }).catch(() => { });
+}
 // ---------- everyone: messages from the leader ----------
 function clientHandle(m) {
   if (!m || typeof m !== 'object') return;
@@ -251,7 +264,7 @@ function clientHandle(m) {
     case 'shot': if (m.from !== UID && Array.isArray(m.a) && Array.isArray(m.b) && MATCH) showShot(m.a, m.b, m.k, m.from); return;
     case 'kill': if (!MATCH) return; { const k = ACT.get(m.k), v = ACT.get(m.v); const dist = k && v ? Math.hypot(k.x - v.x, k.z - v.z) : 0; onKillShown(m.k, m.v, m.hs, { slide: !!m.f, dist }); } return;
     case 'rend': if (!MATCH) return; MATCH.scores = Object.assign({}, m.scores); state = 'between'; aimHeld = false; renderHud();
-      { const me = meAct(); const mine = m.w && me && m.w === scoreKey(me); if (mine) { reward('round'); challenge('rounds', 1); sfx('streak'); } banner(m.w ? (mine ? 'ROUND WON' : scoreLabel(m.w).toUpperCase() + ' TAKES THE ROUND') : 'NOBODY SURVIVED', mine ? '#7fe08a' : '#ff6b5b'); }
+      { const me = meAct(); const mine = m.w && me && m.w === scoreKey(me); if (mine) { reward('round'); challenge('rounds', 1); sfx('streak'); } banner(m.w ? (mine ? 'ROUND WON' : scoreLabel(m.w).toUpperCase() + ' TAKES THE ROUND') : m.draw ? "TIME'S UP — NO WINNER" : 'NOBODY SURVIVED', mine ? '#7fe08a' : '#ff6b5b'); }
       return;
     case 'left': { const a = ACT.get(m.id); if (a) { if (a.mesh) removePerson(a.mesh); ACT.delete(m.id); } renderHud(); return; }
     case 'end': onEnd(m); return;
@@ -277,7 +290,7 @@ function onRound(m) {
   MATCH.round = m.n; applyEvents(m.evs || []);
   placeAll(m.spawns || {});
   if (m.late) { P.alive = false; for (const a of ACT.values()) if (a.id !== UID && m.alive && m.alive[a.id] === false) { a.alive = false; if (a.mesh) setDead(a.mesh, true); } }
-  startCount(); roundIntro(!m.first, !!m.newEv); renderHud();
+  startCount(); roundIntro(!m.first, !!m.newEv); renderHud(); teamHint();
 }
 function onEnd(m) {
   if (!MATCH) return; MATCH.scores = Object.assign({}, m.scores || MATCH.scores); MATCH.kills = Object.assign({}, m.kills || MATCH.kills);
