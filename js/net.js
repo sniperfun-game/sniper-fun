@@ -118,7 +118,7 @@ async function claimRankWin(mid) {
   if (!db || !UID) return; const s = await db.ref('results/' + mid).once('value'); const v = s.val();
   if (!v || v.w !== UID || PROF.rk.m === mid) return false;
   const rk = { rp: (PROF.rk.rp || 0) + RANK_WIN, m: mid, w: (PROF.rk.w || 0) + 1, l: PROF.rk.l || 0, rt: TS() };
-  let ok = false; await qWrite(() => uref().update({ rk, t: TS() }).then(() => { PROF.rk = Object.assign({}, rk, { rt: srvNow() }); ok = true; })); return ok;
+  let ok = false; await qWrite(() => uref().update({ rk, t: TS() }).then(() => { PROF.rk = Object.assign({}, rk); ok = true; return uref().child('rk/rt').once('value').then(sn => { PROF.rk.rt = sn.val(); }); })); return ok;
 }
 async function applyRankLoss(mid) { const rk = { rp: Math.max(0, (PROF.rk.rp || 0) - RANK_LOSS), m: mid, w: PROF.rk.w || 0, l: (PROF.rk.l || 0) + 1 }; if (PROF.rk.rt) rk.rt = PROF.rk.rt; await qWrite(() => uref().update({ rk, t: TS() }).then(() => { PROF.rk = rk; })); }
 
