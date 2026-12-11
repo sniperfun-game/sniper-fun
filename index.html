@@ -63,6 +63,7 @@
     </nav>
     <div class="tbR">
       <div class="pill" id="coinPill"></div>
+      <button class="pill btnp" id="frBtn" title="Friends"></button>
       <div class="pill" id="partyPill" title="Party"></div>
       <button class="pill btnp" id="profBtn"></button>
     </div>
@@ -168,6 +169,14 @@
   <div id="setBody"></div>
 </div></div>
 
+<!-- friends -->
+<div id="friendOv" class="full ov2"><div class="card" style="width:min(560px,100%)">
+  <div class="row sb"><h2>Friends</h2><button class="x" data-close="friendOv">✕</button></div>
+  <div class="segs" id="frSeg"><button data-t="friends" class="on">Friends</button><button data-t="requests">Requests</button><button data-t="add">Add friends</button></div>
+  <div id="frBody"></div>
+</div></div>
+<div id="invites"></div>
+
 <!-- profile menu -->
 <div id="profOv" class="full ov2"><div class="card" style="width:min(460px,100%)">
   <div class="row sb"><h2>Profile</h2><button class="x" data-close="profOv">✕</button></div>
@@ -221,11 +230,13 @@
 <script src="js/art.js"></script>
 <script src="js/world.js"></script>
 <script src="js/chars.js"></script>
+<script src="js/body.js"></script>
 <script src="js/fpgun.js"></script>
 <script src="js/net.js"></script>
 <script src="js/game.js"></script>
 <script src="js/party.js"></script>
 <script src="js/ui.js"></script>
+<script src="js/friends.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>
