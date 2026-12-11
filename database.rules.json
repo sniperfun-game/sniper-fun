@@ -20,30 +20,30 @@
           ".validate": "newData.isNumber() && (newData.val() === data.val() || newData.val() === now || (!data.exists() && newData.val() === 0))"
         },
         "coins": {
-          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() % 1 === 0 && (!data.exists() ? newData.val() <= 3000 : (newData.val() <= data.val() || (newData.val() <= data.val() + 600 && newData.parent().child('ct').val() === now && now - data.parent().child('ct').val() > 30000)))"
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() % 1 === 0 && (!data.exists() ? newData.val() <= 1500 : (newData.val() <= data.val() || (newData.val() <= data.val() + 400 && newData.parent().child('ct').val() === now && now - data.parent().child('ct').val() > 60000)))"
         },
         "stats": {
-          ".validate": "newData.hasChildren(['kills','deaths','wins','matches','hs','xp','st']) && (!data.exists() || newData.child('st').val() === data.child('st').val() || (newData.child('st').val() === now && now - data.child('st').val() > 20000))",
+          ".validate": "newData.hasChildren(['kills','deaths','wins','matches','hs','xp','st']) && (!data.exists() || newData.child('st').val() === data.child('st').val() || (newData.child('st').val() === now && now - data.child('st').val() > 60000))",
           "st": {
             ".validate": "newData.isNumber()"
           },
           "kills": {
-            ".validate": "newData.isNumber() && (!data.exists() ? newData.val() === 0 : newData.val() >= data.val() && newData.val() <= data.val() + 30 && (newData.val() === data.val() || newData.parent().child('st').val() === now))"
+            ".validate": "newData.isNumber() && (!data.exists() ? newData.val() === 0 : newData.val() >= data.val() && (newData.val() === data.val() || (newData.val() <= data.val() + 40 && newData.parent().child('matches').val() === data.parent().child('matches').val() + 1)))"
           },
           "deaths": {
-            ".validate": "newData.isNumber() && (!data.exists() ? newData.val() === 0 : newData.val() >= data.val() && newData.val() <= data.val() + 30)"
+            ".validate": "newData.isNumber() && (!data.exists() ? newData.val() === 0 : newData.val() >= data.val() && newData.val() <= data.val() + 40)"
           },
           "hs": {
-            ".validate": "newData.isNumber() && (!data.exists() ? newData.val() === 0 : newData.val() >= data.val() && newData.val() <= data.val() + 30 && newData.val() <= newData.parent().child('kills').val() && (newData.val() === data.val() || newData.parent().child('st').val() === now))"
+            ".validate": "newData.isNumber() && (!data.exists() ? newData.val() === 0 : newData.val() >= data.val() && newData.val() <= newData.parent().child('kills').val() && (newData.val() === data.val() || (newData.val() <= data.val() + 40 && newData.parent().child('matches').val() === data.parent().child('matches').val() + 1)))"
           },
           "wins": {
-            ".validate": "newData.isNumber() && (!data.exists() ? newData.val() === 0 : newData.val() >= data.val() && newData.val() <= data.val() + 1 && newData.val() <= newData.parent().child('matches').val() && (newData.val() === data.val() || newData.parent().child('st').val() === now))"
+            ".validate": "newData.isNumber() && (!data.exists() ? newData.val() === 0 : newData.val() >= data.val() && newData.val() <= newData.parent().child('matches').val() && (newData.val() === data.val() || (newData.val() === data.val() + 1 && newData.parent().child('matches').val() === data.parent().child('matches').val() + 1)))"
           },
           "matches": {
             ".validate": "newData.isNumber() && (!data.exists() ? newData.val() === 0 : newData.val() >= data.val() && newData.val() <= data.val() + 1 && (newData.val() === data.val() || newData.parent().child('st').val() === now))"
           },
           "xp": {
-            ".validate": "newData.isNumber() && (!data.exists() ? newData.val() === 0 : newData.val() >= data.val() && newData.val() <= data.val() + 3000 && (newData.val() === data.val() || newData.parent().child('st').val() === now))"
+            ".validate": "newData.isNumber() && (!data.exists() ? newData.val() === 0 : newData.val() >= data.val() && (newData.val() === data.val() || (newData.val() <= data.val() + 2500 && newData.parent().child('st').val() === now)))"
           },
           "$other": {
             ".validate": false
@@ -52,7 +52,7 @@
         "rk": {
           ".validate": "newData.hasChildren(['rp','m','w','l'])",
           "rp": {
-            ".validate": "newData.isNumber() && newData.val() >= 0 && (!data.exists() ? newData.val() === 0 : (newData.val() <= data.val() || (newData.val() <= data.val() + 30 && newData.parent().child('m').val() !== data.parent().child('m').val() && root.child('results').child(newData.parent().child('m').val()).child('w').val() === $uid)))"
+            ".validate": "newData.isNumber() && newData.val() >= 0 && (!data.exists() ? newData.val() === 0 : (newData.val() <= data.val() || (newData.val() <= data.val() + 30 && newData.parent().child('m').val() !== data.parent().child('m').val() && root.child('results').child(newData.parent().child('m').val()).child('w').val() === $uid && now - root.child('results').child(newData.parent().child('m').val()).child('t').val() < 600000 && newData.parent().child('rt').val() === now && (!data.parent().child('rt').exists() || now - data.parent().child('rt').val() > 90000))))"
           },
           "m": {
             ".validate": "newData.isString() && newData.val().length <= 40"
@@ -65,22 +65,265 @@
           },
           "$other": {
             ".validate": false
+          },
+          "rt": {
+            ".validate": "newData.isNumber() && (newData.val() === data.val() || newData.val() === now)"
           }
         },
         "owned": {
-          "$k": {
+          "g_field": {
             ".validate": "newData.val() === 1"
+          },
+          "g_sand": {
+            ".validate": "newData.val() === 1 && (data.exists() || !data.parent().parent().exists() || newData.parent().parent().child('coins').val() <= data.parent().parent().child('coins').val() - 100)"
+          },
+          "g_urban": {
+            ".validate": "newData.val() === 1 && (data.exists() || !data.parent().parent().exists() || newData.parent().parent().child('coins').val() <= data.parent().parent().child('coins').val() - 100)"
+          },
+          "g_olive": {
+            ".validate": "newData.val() === 1 && (data.exists() || !data.parent().parent().exists() || newData.parent().parent().child('coins').val() <= data.parent().parent().child('coins').val() - 100)"
+          },
+          "g_night": {
+            ".validate": "newData.val() === 1 && (data.exists() || !data.parent().parent().exists() || newData.parent().parent().child('coins').val() <= data.parent().parent().child('coins').val() - 100)"
+          },
+          "g_woodland": {
+            ".validate": "newData.val() === 1 && (data.exists() || !data.parent().parent().exists() || newData.parent().parent().child('coins').val() <= data.parent().parent().child('coins').val() - 100)"
+          },
+          "g_arctic": {
+            ".validate": "newData.val() === 1 && (data.exists() || !data.parent().parent().exists() || newData.parent().parent().child('coins').val() <= data.parent().parent().child('coins').val() - 100)"
+          },
+          "g_cobalt": {
+            ".validate": "newData.val() === 1 && (data.exists() || !data.parent().parent().exists() || newData.parent().parent().child('coins').val() <= data.parent().parent().child('coins').val() - 100 || (newData.parent().parent().child('pass').child('p').val() === 1 && newData.parent().parent().child('pass').child('q').val() >= 13))"
+          },
+          "g_tiger": {
+            ".validate": "newData.val() === 1 && (data.exists() || !data.parent().parent().exists() || newData.parent().parent().child('coins').val() <= data.parent().parent().child('coins').val() - 100)"
+          },
+          "g_digital": {
+            ".validate": "newData.val() === 1 && (data.exists() || !data.parent().parent().exists() || newData.parent().parent().child('coins').val() <= data.parent().parent().child('coins').val() - 100)"
+          },
+          "g_zebra": {
+            ".validate": "newData.val() === 1 && (data.exists() || !data.parent().parent().exists() || newData.parent().parent().child('coins').val() <= data.parent().parent().child('coins').val() - 100 || newData.parent().parent().child('pass').child('f').val() >= 12)"
+          },
+          "g_viper": {
+            ".validate": "newData.val() === 1 && (data.exists() || !data.parent().parent().exists() || newData.parent().parent().child('coins').val() <= data.parent().parent().child('coins').val() - 100 || (newData.parent().parent().child('pass').child('p').val() === 1 && newData.parent().parent().child('pass').child('q').val() >= 20))"
+          },
+          "g_toxic": {
+            ".validate": "newData.val() === 1 && (data.exists() || !data.parent().parent().exists() || newData.parent().parent().child('coins').val() <= data.parent().parent().child('coins').val() - 100)"
+          },
+          "g_ice": {
+            ".validate": "newData.val() === 1 && (data.exists() || !data.parent().parent().exists() || newData.parent().parent().child('coins').val() <= data.parent().parent().child('coins').val() - 100)"
+          },
+          "g_carbon": {
+            ".validate": "newData.val() === 1 && (data.exists() || !data.parent().parent().exists() || newData.parent().parent().child('coins').val() <= data.parent().parent().child('coins').val() - 100)"
+          },
+          "g_circuit": {
+            ".validate": "newData.val() === 1 && (data.exists() || !data.parent().parent().exists() || newData.parent().parent().child('coins').val() <= data.parent().parent().child('coins').val() - 100 || newData.parent().parent().child('pass').child('f').val() >= 36)"
+          },
+          "g_gold": {
+            ".validate": "newData.val() === 1 && (data.exists() || !data.parent().parent().exists() || newData.parent().parent().child('coins').val() <= data.parent().parent().child('coins').val() - 100)"
+          },
+          "g_nebula": {
+            ".validate": "newData.val() === 1 && (data.exists() || !data.parent().parent().exists() || newData.parent().parent().child('coins').val() <= data.parent().parent().child('coins').val() - 100 || (newData.parent().parent().child('pass').child('p').val() === 1 && newData.parent().parent().child('pass').child('q').val() >= 38))"
+          },
+          "g_dragon": {
+            ".validate": "newData.val() === 1 && (data.exists() || !data.parent().parent().exists() || newData.parent().parent().child('coins').val() <= data.parent().parent().child('coins').val() - 100)"
+          },
+          "g_lava": {
+            ".validate": "newData.val() === 1 && (data.exists() || !data.parent().parent().exists() || newData.parent().parent().child('coins').val() <= data.parent().parent().child('coins').val() - 100)"
+          },
+          "g_prism": {
+            ".validate": "newData.val() === 1 && (data.exists() || !data.parent().parent().exists() || newData.parent().parent().child('coins').val() <= data.parent().parent().child('coins').val() - 100)"
+          },
+          "g_void": {
+            ".validate": "newData.val() === 1 && (data.exists() || !data.parent().parent().exists() || newData.parent().parent().child('coins').val() <= data.parent().parent().child('coins').val() - 100)"
+          },
+          "g_diamond": {
+            ".validate": "newData.val() === 1 && (data.exists() || !data.parent().parent().exists() || newData.parent().parent().child('coins').val() <= data.parent().parent().child('coins').val() - 100)"
+          },
+          "g_candy": {
+            ".validate": "newData.val() === 1 && (data.exists() || !data.parent().parent().exists() || (newData.parent().parent().child('pass').child('p').val() === 1 && newData.parent().parent().child('pass').child('q').val() >= 5))"
+          },
+          "g_frostbite": {
+            ".validate": "newData.val() === 1 && (data.exists() || !data.parent().parent().exists() || (newData.parent().parent().child('pass').child('p').val() === 1 && newData.parent().parent().child('pass').child('q').val() >= 30))"
+          },
+          "g_northern": {
+            ".validate": "newData.val() === 1 && (data.exists() || !data.parent().parent().exists() || (newData.parent().parent().child('pass').child('p').val() === 1 && newData.parent().parent().child('pass').child('q').val() >= 45))"
+          },
+          "c_ray": {
+            ".validate": "newData.val() === 1"
+          },
+          "c_mia": {
+            ".validate": "newData.val() === 1"
+          },
+          "c_sam": {
+            ".validate": "newData.val() === 1 && (data.exists() || newData.parent().parent().child('coins').val() <= data.parent().parent().child('coins').val() - 400)"
+          },
+          "c_lena": {
+            ".validate": "newData.val() === 1 && (data.exists() || newData.parent().parent().child('coins').val() <= data.parent().parent().child('coins').val() - 400)"
+          },
+          "c_omar": {
+            ".validate": "newData.val() === 1 && (data.exists() || newData.parent().parent().child('coins').val() <= data.parent().parent().child('coins').val() - 400)"
+          },
+          "c_jun": {
+            ".validate": "newData.val() === 1 && (data.exists() || newData.parent().parent().child('coins').val() <= data.parent().parent().child('coins').val() - 400)"
+          },
+          "c_ranger": {
+            ".validate": "newData.val() === 1 && (data.exists() || newData.parent().parent().child('coins').val() <= data.parent().parent().child('coins').val() - 700)"
+          },
+          "c_scout": {
+            ".validate": "newData.val() === 1 && (data.exists() || newData.parent().parent().child('coins').val() <= data.parent().parent().child('coins').val() - 700)"
+          },
+          "c_tracker": {
+            ".validate": "newData.val() === 1 && (data.exists() || newData.parent().parent().child('coins').val() <= data.parent().parent().child('coins').val() - 700)"
+          },
+          "c_kai": {
+            ".validate": "newData.val() === 1 && (data.exists() || newData.parent().parent().child('coins').val() <= data.parent().parent().child('coins').val() - 700 || newData.parent().parent().child('pass').child('f').val() >= 28)"
+          },
+          "c_jo": {
+            ".validate": "newData.val() === 1 && (data.exists() || newData.parent().parent().child('coins').val() <= data.parent().parent().child('coins').val() - 700 || (newData.parent().parent().child('pass').child('p').val() === 1 && newData.parent().parent().child('pass').child('q').val() >= 18))"
+          },
+          "c_dee": {
+            ".validate": "newData.val() === 1 && (data.exists() || newData.parent().parent().child('coins').val() <= data.parent().parent().child('coins').val() - 700)"
+          },
+          "c_stalker": {
+            ".validate": "newData.val() === 1 && (data.exists() || newData.parent().parent().child('coins').val() <= data.parent().parent().child('coins').val() - 1500)"
+          },
+          "c_noir": {
+            ".validate": "newData.val() === 1 && (data.exists() || newData.parent().parent().child('coins').val() <= data.parent().parent().child('coins').val() - 1500 || (newData.parent().parent().child('pass').child('p').val() === 1 && newData.parent().parent().child('pass').child('q').val() >= 33))"
+          },
+          "c_ghillie": {
+            ".validate": "newData.val() === 1 && (data.exists() || newData.parent().parent().child('coins').val() <= data.parent().parent().child('coins').val() - 1500)"
+          },
+          "c_rae": {
+            ".validate": "newData.val() === 1 && (data.exists() || newData.parent().parent().child('coins').val() <= data.parent().parent().child('coins').val() - 1500)"
+          },
+          "c_storm": {
+            ".validate": "newData.val() === 1 && (data.exists() || newData.parent().parent().child('coins').val() <= data.parent().parent().child('coins').val() - 2800 || (newData.parent().parent().child('pass').child('p').val() === 1 && newData.parent().parent().child('pass').child('q').val() >= 40))"
+          },
+          "c_warden": {
+            ".validate": "newData.val() === 1 && (data.exists() || newData.parent().parent().child('coins').val() <= data.parent().parent().child('coins').val() - 2800)"
+          },
+          "c_blaze": {
+            ".validate": "newData.val() === 1 && (data.exists() || newData.parent().parent().child('coins').val() <= data.parent().parent().child('coins').val() - 2800)"
+          },
+          "c_viperops": {
+            ".validate": "newData.val() === 1 && (data.exists() || newData.parent().parent().child('coins').val() <= data.parent().parent().child('coins').val() - 2800)"
+          },
+          "c_commander": {
+            ".validate": "newData.val() === 1 && (data.exists() || newData.parent().parent().child('coins').val() <= data.parent().parent().child('coins').val() - 5000)"
+          },
+          "c_ronin": {
+            ".validate": "newData.val() === 1 && (data.exists() || newData.parent().parent().child('coins').val() <= data.parent().parent().child('coins').val() - 5000)"
+          },
+          "c_aurora": {
+            ".validate": "newData.val() === 1 && (data.exists() || newData.parent().parent().child('coins').val() <= data.parent().parent().child('coins').val() - 5000)"
+          },
+          "c_phantom": {
+            ".validate": "newData.val() === 1 && (data.exists() || newData.parent().parent().child('coins').val() <= data.parent().parent().child('coins').val() - 5000)"
+          },
+          "c_elf": {
+            ".validate": "newData.val() === 1 && (data.exists() || newData.parent().parent().child('pass').child('f').val() >= 50 || (newData.parent().parent().child('pass').child('p').val() === 1 && newData.parent().parent().child('pass').child('q').val() >= 1))"
+          },
+          "c_snowpatrol": {
+            ".validate": "newData.val() === 1 && (data.exists() || (newData.parent().parent().child('pass').child('p').val() === 1 && newData.parent().parent().child('pass').child('q').val() >= 25))"
+          },
+          "c_fox": {
+            ".validate": "newData.val() === 1 && (data.exists() || (newData.parent().parent().child('pass').child('p').val() === 1 && newData.parent().parent().child('pass').child('q').val() >= 50))"
+          },
+          "h_none": {
+            ".validate": "newData.val() === 1"
+          },
+          "h_cap": {
+            ".validate": "newData.val() === 1"
+          },
+          "h_beanie": {
+            ".validate": "newData.val() === 1 && (data.exists() || newData.parent().parent().child('coins').val() <= data.parent().parent().child('coins').val() - 300 || newData.parent().parent().child('pass').child('f').val() >= 4)"
+          },
+          "h_cone": {
+            ".validate": "newData.val() === 1 && (data.exists() || newData.parent().parent().child('coins').val() <= data.parent().parent().child('coins').val() - 300)"
+          },
+          "h_cowboy": {
+            ".validate": "newData.val() === 1 && (data.exists() || newData.parent().parent().child('coins').val() <= data.parent().parent().child('coins').val() - 500 || (newData.parent().parent().child('pass').child('p').val() === 1 && newData.parent().parent().child('pass').child('q').val() >= 8))"
+          },
+          "h_tophat": {
+            ".validate": "newData.val() === 1 && (data.exists() || newData.parent().parent().child('coins').val() <= data.parent().parent().child('coins').val() - 500)"
+          },
+          "h_santa": {
+            ".validate": "newData.val() === 1 && (data.exists() || newData.parent().parent().child('coins').val() <= data.parent().parent().child('coins').val() - 500 || (newData.parent().parent().child('pass').child('p').val() === 1 && newData.parent().parent().child('pass').child('q').val() >= 3))"
+          },
+          "h_fedora": {
+            ".validate": "newData.val() === 1 && (data.exists() || newData.parent().parent().child('coins').val() <= data.parent().parent().child('coins').val() - 500)"
+          },
+          "h_headphones": {
+            ".validate": "newData.val() === 1 && (data.exists() || newData.parent().parent().child('coins').val() <= data.parent().parent().child('coins').val() - 900 || (newData.parent().parent().child('pass').child('p').val() === 1 && newData.parent().parent().child('pass').child('q').val() >= 22))"
+          },
+          "h_propeller": {
+            ".validate": "newData.val() === 1 && (data.exists() || newData.parent().parent().child('coins').val() <= data.parent().parent().child('coins').val() - 900 || (newData.parent().parent().child('pass').child('p').val() === 1 && newData.parent().parent().child('pass').child('q').val() >= 28))"
+          },
+          "h_party": {
+            ".validate": "newData.val() === 1 && (data.exists() || newData.parent().parent().child('coins').val() <= data.parent().parent().child('coins').val() - 900 || newData.parent().parent().child('pass').child('f').val() >= 44)"
+          },
+          "h_chef": {
+            ".validate": "newData.val() === 1 && (data.exists() || newData.parent().parent().child('coins').val() <= data.parent().parent().child('coins').val() - 900)"
+          },
+          "h_bunny": {
+            ".validate": "newData.val() === 1 && (data.exists() || newData.parent().parent().child('coins').val() <= data.parent().parent().child('coins').val() - 900)"
+          },
+          "h_viking": {
+            ".validate": "newData.val() === 1 && (data.exists() || newData.parent().parent().child('coins').val() <= data.parent().parent().child('coins').val() - 1500 || (newData.parent().parent().child('pass').child('p').val() === 1 && newData.parent().parent().child('pass').child('q').val() >= 35))"
+          },
+          "h_wizard": {
+            ".validate": "newData.val() === 1 && (data.exists() || newData.parent().parent().child('coins').val() <= data.parent().parent().child('coins').val() - 1500 || (newData.parent().parent().child('pass').child('p').val() === 1 && newData.parent().parent().child('pass').child('q').val() >= 48))"
+          },
+          "h_pirate": {
+            ".validate": "newData.val() === 1 && (data.exists() || newData.parent().parent().child('coins').val() <= data.parent().parent().child('coins').val() - 1500)"
+          },
+          "h_crown": {
+            ".validate": "newData.val() === 1 && (data.exists() || newData.parent().parent().child('coins').val() <= data.parent().parent().child('coins').val() - 2500)"
+          },
+          "h_halo": {
+            ".validate": "newData.val() === 1 && (data.exists() || newData.parent().parent().child('coins').val() <= data.parent().parent().child('coins').val() - 2500)"
+          },
+          "h_antlers": {
+            ".validate": "newData.val() === 1 && (data.exists() || (newData.parent().parent().child('pass').child('p').val() === 1 && newData.parent().parent().child('pass').child('q').val() >= 15))"
+          },
+          "h_snowcap": {
+            ".validate": "newData.val() === 1 && (data.exists() || newData.parent().parent().child('pass').child('f').val() >= 20 || (newData.parent().parent().child('pass').child('p').val() === 1 && newData.parent().parent().child('pass').child('q').val() >= 10))"
+          },
+          "h_icecrown": {
+            ".validate": "newData.val() === 1 && (data.exists() || (newData.parent().parent().child('pass').child('p').val() === 1 && newData.parent().parent().child('pass').child('q').val() >= 42))"
+          },
+          "$other": {
+            ".validate": false
           }
         },
         "eq": {
           ".validate": "newData.hasChildren(['c','h','g'])",
-          "$k": {
-            ".validate": "newData.isString() && newData.val().length <= 20"
+          "c": {
+            ".validate": "newData.isString() && newData.parent().parent().child('owned').child('c_' + newData.val()).exists()"
+          },
+          "h": {
+            ".validate": "newData.isString() && newData.parent().parent().child('owned').child('h_' + newData.val()).exists()"
+          },
+          "g": {
+            ".validate": "newData.isString() && newData.parent().parent().child('owned').child('g_' + newData.val()).exists()"
+          },
+          "$other": {
+            ".validate": false
           }
         },
         "pass": {
-          "$k": {
-            ".validate": "newData.isNumber()"
+          "p": {
+            ".validate": "newData.isNumber() && (newData.val() === data.val() || (!data.exists() && newData.val() === 0) || (newData.val() === 1 && newData.parent().parent().child('coins').val() <= data.parent().parent().child('coins').val() - 8000))"
+          },
+          "f": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && (newData.val() <= data.val() || newData.val() <= newData.parent().parent().child('stats').child('xp').val() / 800 + 1)"
+          },
+          "q": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && (newData.val() <= data.val() || newData.val() === 0 || (newData.parent().child('p').val() === 1 && newData.val() <= newData.parent().parent().child('stats').child('xp').val() / 800 + 1))"
+          },
+          "$other": {
+            ".validate": false
           }
         },
         "daily": {
@@ -179,7 +422,7 @@
       "$uid": {
         ".read": "auth != null",
         ".write": "auth != null && auth.uid === $uid",
-        ".validate": "newData.hasChildren(['n','on','t'])"
+        ".validate": "newData.hasChildren(['n','on','t']) && newData.child('n').isString() && newData.child('n').val().length <= 14"
       }
     }
   }
