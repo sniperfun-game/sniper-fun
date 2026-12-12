@@ -34,7 +34,7 @@ function sfx(n, a) {
       case 'tired': noise(t, .5, 'bandpass', 700, .8, .09, .4); noise(t + .55, .5, 'bandpass', 600, .8, .07, .4); break;
       case 'hit': if (SET.hitSound) tone(t, 'triangle', 1900, 1700, .25, .05); break;
       case 'hs': if (SET.hitSound) { tone(t, 'sine', 1250, 0, .3, .55); tone(t + .04, 'sine', 1880, 0, .2, .6); } break;
-      case 'kill': tone(t, 'sine', 85, 40, .6, .4); tone(t + .06, 'square', 440, 880, .06, .25); break;
+      case 'kill': tone(t, 'sine', 85, 40, .6, .4); tone(t + .06, 'square', 440, 880, .05, .2); tone(t + .05, 'triangle', 1320, 1320, .14, .16); tone(t + .13, 'triangle', a > 1 ? 2093 : 1760, 0, .14, .35); noise(t, .25, 'highpass', 5000, 0, .05, .22); break;
       case 'death': tone(t, 'sawtooth', 220, 50, .14, .8); noise(t, .5, 'lowpass', 400, 0, .4, .4); break;
       case 'whiz': { const f = noise(t, .35, 'bandpass', 3200, 6, .35, .3); f.frequency.exponentialRampToValueAtTime(600, t + .3); break; }
       case 'impact': noise(t, .12, 'bandpass', 900 + Math.random() * 600, 2, .25 * a, .1); break;

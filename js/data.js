@@ -152,11 +152,19 @@ const BOT_NAMES = ['Viper', 'Hawk', 'Ghost', 'Ace', 'Rook', 'Blitz', 'Echo', 'Ma
 // ---------- modes ----------
 const MODES = {
   ffa: { n: 'Free For All', d: 'Everyone vs everyone', min: 2, max: 8 },
-  '1v1': { n: '1v1', d: 'Head to head', teams: [1, 1] },
-  '2v2': { n: '2v2', d: 'Team up', teams: [2, 2] },
-  '3v3': { n: '3v3', d: 'Squad battle', teams: [3, 3] },
-  custom: { n: 'Custom', d: 'Pick any team sizes (like 2v3 or 1v3)', custom: true }
+  teams: { n: 'Teams', d: 'Type any team sizes (like 1v1, 2v3, 4v4)', custom: true },
+  // old saved configs still work
+  '1v1': { n: '1v1', teams: [1, 1], hidden: true }, '2v2': { n: '2v2', teams: [2, 2], hidden: true }, '3v3': { n: '3v3', teams: [3, 3], hidden: true }, custom: { n: 'Teams', custom: true, hidden: true }
 };
+const MAX_TEAM = 7;
+// shrinks / grows the typed team sizes so they always fit the number of players in the party
+function fitTeams(a, b, n) {
+  a = Math.max(1, Math.min(MAX_TEAM, a | 0 || 1)); b = Math.max(1, Math.min(MAX_TEAM, b | 0 || 1));
+  if (!n || n < 2) return [a, b];
+  while (a + b > n) { if (a > b) a--; else b--; }
+  while (a + b < n) { if (a < b) a++; else b++; }
+  return [a, b];
+}
 
 // ---------- ranks ----------
 const RANKS = [
@@ -216,8 +224,8 @@ const CHALL = [
 function dailyFor(day) { const R = mulberry(day * 31 + 7); const pool = CHALL.slice(); const out = []; while (out.length < 3) { const i = Math.floor(R() * pool.length); const c = pool.splice(i, 1)[0]; out.push({ id: c.id, n: c.n[Math.floor(R() * 3)], c: c.c, xp: c.xp, d: c.d }); } return out; }
 
 // ---------- default settings & keybinds ----------
-const DEF_KEYS = { fwd: 'KeyW', back: 'KeyS', left: 'KeyA', right: 'KeyD', jump: 'Space', sprint: 'Tab', slide: 'KeyC', leanL: 'KeyQ', leanR: 'KeyE', scope: 'ShiftLeft', tags: 'KeyN', help: 'KeyH', spec: 'KeyF' };
-const KEY_LABELS = { fwd: 'Move forward', back: 'Move back', left: 'Move left', right: 'Move right', jump: 'Jump / hold breath (scoped)', sprint: 'Sprint (3s stamina)', slide: 'Slide (while sprinting)', leanL: 'Lean left', leanR: 'Lean right', scope: 'Scope toggle', tags: 'Toggle name tags', help: 'Show controls', spec: 'Spectate: 1st / 3rd person' };
+const DEF_KEYS = { fwd: 'KeyW', back: 'KeyS', left: 'KeyA', right: 'KeyD', jump: 'Space', sprint: 'KeyF', slide: 'KeyR', leanL: 'KeyQ', leanR: 'KeyE', scope: 'ShiftLeft', tags: 'KeyN', help: 'KeyH', spec: 'KeyV' };
+const KEY_LABELS = { fwd: 'Move forward', back: 'Move back', left: 'Move left', right: 'Move right', jump: 'Jump / hold breath (scoped)', sprint: 'Sprint (3s stamina)', slide: 'Slide (while running)', leanL: 'Lean left', leanR: 'Lean right', scope: 'Scope toggle', tags: 'Toggle name tags', help: 'Show controls', spec: 'Spectate: 1st / 3rd person' };
 const BAD_KEYS = ['ControlLeft', 'ControlRight', 'AltLeft', 'AltRight', 'MetaLeft', 'MetaRight', 'OSLeft', 'OSRight', 'Escape', 'ContextMenu', 'CapsLock', 'F5', 'F11', 'F12', 'Fn'];
 const DEF_SETTINGS = {
   sens: 1, scopeSens: .35, fov: 78, invertY: false, vol: .7, sfxVol: 1, ambVol: .6, uiVol: .8, gfx: 'medium', res: 1, particles: true, shake: true,
@@ -225,4 +233,7 @@ const DEF_SETTINGS = {
 };
 const keyName = c => !c ? '—' : c.replace(/^Key/, '').replace(/^Digit/, '').replace('ShiftLeft', 'L-Shift').replace('ShiftRight', 'R-Shift').replace('Space', 'Space').replace('ArrowUp', '↑').replace('ArrowDown', '↓').replace('ArrowLeft', '←').replace('ArrowRight', '→');
 
-const TIPS = ['Tab sprints for about 3 seconds — save it for crossing open ground.', 'Sprint then press C to slide behind cover.', 'Hold Space while scoped to steady your breath.', 'Q and E let you lean out from cover without showing your whole body.', 'A red glint means someone is scoped in on you.', 'Events can stack — two at once every couple of rounds.', 'The item shop resets every day at 7 PM Eastern.', 'Hats are just for style — they never block or take shots.', 'Win ranked matches to climb from Bronze to Legend.', 'Daily challenges give coins and battle pass XP.'];
+const TIPS_RAW = ['{sprint} sprints for about 3 seconds — save it for crossing open ground.', 'Run and press {slide} to slide behind cover.', 'Hold {jump} while scoped to steady your breath.', '{leanL} and {leanR} let you lean out from cover without showing your whole body.', 'A red glint means someone is scoped in on you.', 'Events can stack — two at once every couple of rounds.', 'The item shop resets every day at 7 PM Eastern.', 'Hats are just for style — they never block or take shots.', 'Win ranked matches to climb from Bronze to Legend.', 'Daily challenges give coins and battle pass XP.', 'Press {help} in a match to see your controls.'];
+// fills {action} with the player's own key binds
+const keyText = s => s.replace(/\{(\w+)\}/g, (m, a) => (typeof SET !== 'undefined' && SET.keys && SET.keys[a]) ? keyName(SET.keys[a]) : keyName(DEF_KEYS[a] || ''));
+const TIPS = { get length() { return TIPS_RAW.length; } }; for (let i = 0; i < TIPS_RAW.length; i++) Object.defineProperty(TIPS, i, { get: () => keyText(TIPS_RAW[i]) });

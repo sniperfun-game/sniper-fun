@@ -11,8 +11,8 @@ function resize() { const w = innerWidth, h = innerHeight; R.setSize(w, h, false
 addEventListener('resize', resize);
 let last = performance.now(), fpsN = 0, fpsT = 0, slowT = 0, slowTold = false;
 function loop(now) {
-  requestAnimationFrame(loop);
-  const dt = Math.min(.05, (now - last) / 1000); last = now; T += dt;
+  requestAnimationFrame(loop); if (SF_CLOSED) { last = now; return; }
+  let dt = Math.min(.05, (now - last) / 1000); last = now; if (SLOWMO > 0) { SLOWMO -= dt; dt *= .3; } T += dt;
   try {
     if (MATCH && state !== 'menu') {
       gameFrame(dt); updWorldFx(dt, T); updFx(dt); sky.position.copy(cam.position);

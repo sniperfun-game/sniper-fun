@@ -4,7 +4,8 @@ const UI = { view: 'play', sel: 'practice', lockKind: 'c', lbCat: 'xp', lbAll: f
 try { Object.assign(UI.prac, JSON.parse(localStorage.getItem('sf2prac') || '{}')); } catch (e) { }
 const savePrac = () => { try { localStorage.setItem('sf2prac', JSON.stringify(UI.prac)); } catch (e) { } };
 function toast(msg, ms) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = msg; $('toasts').appendChild(d); setTimeout(() => d.remove(), ms || 3200); while ($('toasts').children.length > 3) $('toasts').firstChild.remove(); }
-function hideAllOverlays() { for (const id of ['modeOv', 'itemOv', 'setOv', 'profOv', 'results']) $(id).classList.remove('on'); $('pause').style.display = 'none'; }
+function hideAllOverlays() { for (const id of ['modeOv', 'itemOv', 'setOv', 'profOv', 'results', 'howOv']) $(id).classList.remove('on'); $('pause').style.display = 'none'; }
+let hovB = null, hovT = 0; document.addEventListener('mouseover', e => { const b = e.target.closest('button:not(:disabled),.it,.si'); if (b && b !== hovB && state === 'menu') { hovB = b; const n = performance.now(); if (n - hovT > 60) { hovT = n; sfx('hover'); } } else if (!b) hovB = null; });
 document.addEventListener('click', e => { const b = e.target.closest('button'); if (b) sfx('ui'); const c = e.target.closest('[data-close]'); if (c) $(c.dataset.close).classList.remove('on'); });
 
 // ---------- 3D lobby stage ----------
@@ -69,7 +70,22 @@ function openLobbyUI() {
   state = 'menu'; hideAllOverlays(); $('hud').style.display = 'none'; $('lobbyUI').style.display = 'block';
   if (N.ref) UI.sel = 'party'; else if (UI.sel === 'party') UI.sel = 'practice';
   setView(UI.view === 'settings' ? 'play' : UI.view); renderAll();
+  try { if (!localStorage.getItem('sf2how')) { localStorage.setItem('sf2how', '1'); setTimeout(openHow, 700); } } catch (e) { }
 }
+function openHow() {
+  const k = a => `<kbd>${keyName(SET.keys[a])}</kbd>`;
+  const steps = [
+    ['target', 'The goal', 'One shot takes someone out. <b>Last player (or team) standing wins the round.</b> First to 5 rounds wins the match.'],
+    ['bolt', 'Move', `${['fwd', 'left', 'back', 'right'].map(k).join('')} to move, ${k('sprint')} to sprint for 3 seconds, ${k('slide')} to slide while running, ${k('jump')} to jump.`],
+    ['gem', 'Aim + shoot', `${k('scope')} or <kbd>Right click</kbd> to scope in, <kbd>Click</kbd> to fire. Hold ${k('jump')} while scoped to steady your breath. After each shot you reload — make it count.`],
+    ['shield', 'Stay alive', `Use cover and lean with ${k('leanL')} ${k('leanR')}. A <b style="color:#ff6b5b">red glint</b> means someone is scoped in on you. Events like Super Jump shake things up every couple of rounds.`],
+    ['coin', 'Get rewards', 'Kills, wins and daily challenges give coins and XP. Spend coins in the Shop and Crates, level up the Battle Pass.'],
+    ['user', 'Play with friends', 'Click <b>Friends</b> (top right) to add friends, then invite them. In <b>Change mode</b> pick Teams and type any sizes — like 2 vs 3.']
+  ];
+  $('howBody').innerHTML = steps.map(([i, t, d], n) => `<div class="howC" style="animation-delay:${n * 60}ms"><div class="howI">${ic(i, 30)}</div><div><h3>${n + 1}. ${t}</h3><div>${d}</div></div></div>`).join('') + `<div class="fine" style="grid-column:1/-1;text-align:center">Change any key in Settings → Controls. Press ${k('help')} in a match to see your controls.</div>`;
+  $('howOv').classList.add('on');
+}
+$('howBtn').onclick = openHow;
 function setView(v) {
   if (v === 'settings') { openSettings(); return; }
   UI.view = v; document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
@@ -122,8 +138,8 @@ function renderQueue() { renderParty(); }
 function partyCfgFromPrac() { const p = UI.prac; return { mode: 'ffa', ta: 2, tb: 2, first: p.first, ev: p.ev, tags: p.hideTags, map: p.map }; }
 function modeTitle() {
   if (Q.on || UI.sel === 'ranked') return ['RANKED', 'Ranked 1v1', `${rankOf(PROF.rk.rp).n} · ${PROF.rk.rp || 0} RP · first to 5, no events`];
-  if (N.ref) { const c = N.cfg, tm = teamSizes(); return ['PARTY', c.mode === 'custom' ? `Custom ${c.ta}v${c.tb}` : MODES[c.mode].n, `${tm ? tm[0] + ' vs ' + tm[1] : 'Everyone vs everyone'} · first to ${c.first} · events ${c.ev}${c.tags ? ' · no name tags' : ''} · ${c.map === 'rotate' ? 'map rotation' : MAPS[c.map].n}`]; }
-  const p = UI.prac; return ['PRACTICE', p.ffa ? `Bot Free For All` : `${1 + p.allies}v${p.enemies} vs Bots`, `${p.diff} bots · first to ${p.first} · events ${p.ev} · ${p.map === 'rotate' ? 'map rotation' : MAPS[p.map].n}`];
+  if (N.ref) { const c = N.cfg, tm = teamSizes(); return ['PARTY', tm ? `${tm[0]}v${tm[1]} Teams` : 'Free For All', `${tm ? N.order.length + ' players' : 'Everyone vs everyone'} · first to ${c.first} · events ${c.ev}${c.tags ? ' · no name tags' : ''} · ${c.map === 'rotate' ? 'map rotation' : MAPS[c.map].n}`]; }
+  const p = UI.prac; return ['PRACTICE', p.ffa ? `Free For All · ${p.bots} bot${p.bots > 1 ? 's' : ''}` : `${1 + p.allies}v${p.enemies} vs Bots`, `${p.diff} bots · first to ${p.first} · events ${p.ev} · ${p.map === 'rotate' ? 'map rotation' : MAPS[p.map].n}`];
 }
 function renderMode() {
   const [tag, name, desc] = modeTitle(); $('mcTag').textContent = tag; $('mcName').textContent = name; $('mcDesc').textContent = desc;
@@ -154,13 +170,14 @@ function renderModes() {
   ['mPractice', 'mParty', 'mRanked'].forEach(id => $(id).classList.toggle('on', ({ mPractice: 'practice', mParty: 'party', mRanked: 'ranked' })[id] === sel));
   const nums = (n, a, b) => Array.from({ length: b - a + 1 }, (_, i) => [a + i, String(a + i)]);
   $('mPracticeBody').innerHTML = `<div class="opt">Type ${segH('p.ffa', [[0, 'Teams'], [1, 'Free for all']], p.ffa ? 1 : 0, inP)}</div>` +
-    (p.ffa ? `<div class="opt">Bots ${segH('p.bots', nums(0, 1, 7), p.bots, inP)}</div>` : `<div class="opt">Your team ${segH('p.allies', [[0, 'Just you'], [1, '+1'], [2, '+2'], [3, '+3']], p.allies, inP)}</div><div class="opt">Enemy bots ${segH('p.enemies', nums(0, 1, 4), p.enemies, inP)}</div>`) +
+    (p.ffa ? `<div class="opt">Bots <input class="num" type="number" inputmode="numeric" min="1" max="7" data-o="p.bots" value="${p.bots}" ${inP ? 'disabled' : ''}></div>`
+      : `<div class="vsBox"><label>Your team<input class="num" type="number" inputmode="numeric" min="1" max="7" data-o="p.ta" value="${1 + p.allies}" ${inP ? 'disabled' : ''}></label><b>VS</b><label>Enemy team<input class="num" type="number" inputmode="numeric" min="1" max="7" data-o="p.tb" value="${p.enemies}" ${inP ? 'disabled' : ''}></label></div><div class="fine">Type any sizes — you plus bots on your team. Max 8 players total.</div>`) +
     `<div class="opt">Difficulty ${segH('p.diff', Object.keys(DIFF).map(d => [d, d]), p.diff, inP)}</div><div class="fine">Practice gives XP + some coins. Kills/wins vs bots don't count on the leaderboard.</div>`;
   const pm = inP ? N.cfg.mode : 'ffa';
   $('mPartyBody').innerHTML = (inP ? `<div class="sub">Party of ${N.order.length}. Invite more friends from the party panel.</div>` : `<div class="sub">Make a party, then invite friends with one click from the Friends list.</div>`) +
-    `<div class="opt">Mode ${segH('c.mode', Object.keys(MODES).map(k => [k, MODES[k].n]), pm, !(inP && host))}</div>` +
-    (inP && N.cfg.mode === 'custom' ? `<div class="vs"><select data-o="c.ta" ${host ? '' : 'disabled'}>${[1, 2, 3, 4].map(n => `<option ${n === N.cfg.ta ? 'selected' : ''}>${n}</option>`).join('')}</select> VS <select data-o="c.tb" ${host ? '' : 'disabled'}>${[1, 2, 3, 4].map(n => `<option ${n === N.cfg.tb ? 'selected' : ''}>${n}</option>`).join('')}</select></div><div class="fine">Make any matchup like 2v3 or 1v3. Swap players between teams in the party panel.</div>` : '') +
-    (inP ? '' : `<button id="mCreate">${ic('plus', 16)} Create party</button>`) + (inP && !host ? '<div class="fine">Only the party leader can change these.</div>' : '');
+    `<div class="opt">Mode ${segH('c.mode', [['ffa', 'Free For All'], ['teams', 'Teams']], pm === 'ffa' ? 'ffa' : 'teams', !(inP && host))}</div>` +
+    (inP && pm !== 'ffa' ? (() => { const t = MODES[pm].teams || [N.cfg.ta, N.cfg.tb], tm = teamSizes(); return `<div class="vsBox"><label>Team Blue<input class="num" type="number" inputmode="numeric" min="1" max="${MAX_TEAM}" data-o="c.ta" value="${t[0]}" ${host ? '' : 'disabled'}></label><b>VS</b><label>Team Red<input class="num" type="number" inputmode="numeric" min="1" max="${MAX_TEAM}" data-o="c.tb" value="${t[1]}" ${host ? '' : 'disabled'}></label></div>` + (tm && (tm[0] !== t[0] || tm[1] !== t[1]) ? `<div class="fixNote">${ic('user', 15)} ${N.order.length} in party → playing <b>${tm[0]} v ${tm[1]}</b></div>` : `<div class="fine">Type any sizes like 1v1, 2v3 or 4v4. Too few players? It fixes itself.</div>`); })() : '') +
+(inP ? '' : `<button id="mCreate">${ic('plus', 16)} Create party</button>`) + (inP && !host ? '<div class="fine">Only the party leader can change these.</div>' : '');
   const rk = rankOf(PROF.rk.rp);
   $('mRankedBody').innerHTML = `<div style="font-family:var(--hd);font-size:26px;color:${rk.c}">${ic('shield', 26)} ${rk.n}</div><div>${PROF.rk.rp || 0} RP${rk.next ? ` · ${rk.next - (PROF.rk.rp || 0)} to next rank` : ''}</div><div class="fine">Solo queue, 1v1, first to 5, no events. Win +${RANK_WIN} RP, lose −${RANK_LOSS}. Quitting counts as a loss.</div><div class="fine">Record: ${PROF.rk.w || 0}W – ${PROF.rk.l || 0}L</div>`;
   const dis = inP && !host; const cur = inP ? N.cfg : { first: p.first, ev: p.ev, tags: p.hideTags, map: p.map };
@@ -175,11 +192,32 @@ $('modeOv').addEventListener('click', e => {
   if (pk) { const v = pk.dataset.pick; if (v === 'party' && !N.ref) { createParty(partyCfgFromPrac()).then(ok => { if (ok) { UI.sel = 'party'; renderAll(); $('modeOv').classList.remove('on'); } }); return; } if (N.ref && v !== 'party') { toast('Leave your party first to play ' + v + '.'); return; } UI.sel = v; renderMode(); $('modeOv').classList.remove('on'); return; }
   if (!b || b.tagName === 'SELECT') return; applyOpt(b.dataset.o, b.dataset.v);
 });
-$('modeOv').addEventListener('change', e => { const s = e.target.closest('select[data-o]'); if (s) applyOpt(s.dataset.o, s.value); });
+$('modeOv').addEventListener('change', e => { const s = e.target.closest('select[data-o],input[data-o]'); if (s) applyOpt(s.dataset.o, s.value); });
+$('modeOv').addEventListener('keydown', e => { const s = e.target.closest('input[data-o]'); if (s && e.key === 'Enter') s.blur(); });
+$('modeOv').addEventListener('focusin', e => { const s = e.target.closest('input.num'); if (s) setTimeout(() => s.select(), 0); });
 function applyOpt(o, v) {
   const [g, k] = o.split('.'); const num = x => isNaN(+x) ? x : +x;
-  if (g === 'p') { UI.prac[k] = k === 'ffa' ? !!+v : num(v); savePrac(); UI.sel = 'practice'; }
-  else if (g === 'c') { if (N.ref && N.host) hostSetCfg({ [k]: num(v) }); }
+  if (g === 'p') {
+    const p = UI.prac;
+    if (k === 'ta' || k === 'tb' || k === 'bots') {
+      let a = k === 'ta' ? +v : 1 + p.allies, b = k === 'tb' ? +v : p.enemies, n = k === 'bots' ? +v : p.bots; const typed = +v;
+      a = clamp(Math.round(a) || 1, 1, 7); b = clamp(Math.round(b) || 1, 1, 7); n = clamp(Math.round(n) || 1, 1, 7);
+      while (a + b > 8) { if (k === 'ta' ? b > 1 : a <= 1) b--; else a--; }
+      p.allies = a - 1; p.enemies = b; p.bots = n;
+      const got = k === 'ta' ? a : k === 'tb' ? b : n; if (got !== typed) toast(k === 'bots' ? `Bots set to ${n} (1–7)` : `Max 8 players — set to ${a}v${b}`);
+    } else p[k] = k === 'ffa' ? !!+v : num(v);
+    savePrac(); UI.sel = 'practice';
+  }
+  else if (g === 'c') {
+    if (N.ref && N.host) {
+      if (k === 'ta' || k === 'tb') {
+        const cur = MODES[N.cfg.mode].teams || [N.cfg.ta, N.cfg.tb]; const t = [cur[0], cur[1]]; t[k === 'ta' ? 0 : 1] = clamp(Math.round(+v) || 1, 1, MAX_TEAM);
+        hostSetCfg({ mode: 'teams', ta: t[0], tb: t[1] }); const fit = teamSizes();
+        if (fit && (fit[0] !== t[0] || fit[1] !== t[1])) toast(`Only ${N.order.length} in your party — playing ${fit[0]}v${fit[1]}. It grows when friends join.`, 4200);
+      } else if (k === 'mode' && v === 'teams' && !MODES[N.cfg.mode].custom) { const t = MODES[N.cfg.mode].teams || [N.cfg.ta || 2, N.cfg.tb || 2]; hostSetCfg({ mode: 'teams', ta: t[0], tb: t[1] }); }
+      else hostSetCfg({ [k]: num(v) });
+    }
+  }
   else if (g === 'o') { const key = k === 'tags' ? 'hideTags' : k; const val = k === 'tags' ? !!+v : num(v); if (N.ref) { if (N.host) hostSetCfg({ [k]: k === 'tags' ? val : val }); } else { UI.prac[key] = val; savePrac(); } }
   renderModes(); renderMode();
 }
@@ -367,4 +405,14 @@ $('resume').onclick = () => { $('pause').style.display = 'none'; goFullscreen().
 $('pSet').onclick = () => { $('pause').style.display = 'none'; openSettings('pause'); };
 $('quit').onclick = () => { $('pause').style.display = 'none'; const online = MATCH && MATCH.online; if (online) { if (MATCH.ranked) { forfeitRanked(); leaveParty(); } else { leaveParty(); } } endMatchCleanup(); openLobbyUI(); };
 $('resBack').onclick = resultsDone;
-function toggleCtrls() { const c = $('ctrls'); if (c.style.display === 'block') { c.style.display = 'none'; return; } c.innerHTML = `<h2>Controls</h2><table>${Object.keys(KEY_LABELS).map(a => `<tr><td>${keyName(SET.keys[a])}</td><td>${KEY_LABELS[a]}</td></tr>`).join('')}<tr><td>Left click</td><td>Fire</td></tr><tr><td>Right click</td><td>Hold to scope</td></tr><tr><td>Esc</td><td>Pause</td></tr></table>`; c.style.display = 'block'; }
+let ctrlsT = 0;
+function ctrlsHTML(brief) {
+  const k = a => `<kbd>${keyName(SET.keys[a])}</kbd>`;
+  const mv = ['fwd', 'left', 'back', 'right'].map(a => keyName(SET.keys[a])).join('');
+  const rows = brief
+    ? [[`<kbd>${mv.length === 4 ? mv : 'Move'}</kbd>`, 'Move'], [k('sprint'), 'Sprint'], [k('slide'), 'Slide'], [k('scope') + '<kbd>RMB</kbd>', 'Scope'], ['<kbd>Click</kbd>', 'Fire'], [k('help'), 'Help']]
+    : [[`<kbd>${mv.length === 4 ? mv : '—'}</kbd>`, 'Move'], [k('jump'), 'Jump · hold breath scoped'], [k('sprint'), 'Sprint (3s)'], [k('slide'), 'Slide while running'], [k('leanL') + k('leanR'), 'Lean left / right'], [k('scope'), 'Scope ' + (SET.scopeMode === 'hold' ? '(hold)' : '(toggle)')], ['<kbd>Click</kbd>', 'Fire'], ['<kbd>RMB</kbd>', 'Hold to scope'], [k('tags'), 'Name tags'], [k('spec'), 'Spectate 1st/3rd'], [k('help'), 'Show / hide controls'], ['<kbd>Esc</kbd>', 'Pause']];
+  return `<div class="ctH">${brief ? 'Controls' : 'Your controls'}<small>Change in Settings → Controls</small></div><div class="ctG">${rows.map(([a, b]) => `<div class="ctK">${a}</div><div class="ctL">${b}</div>`).join('')}</div>`;
+}
+function showCtrls(ms, brief) { const c = $('ctrls'); c.innerHTML = ctrlsHTML(brief); c.classList.toggle('brief', !!brief); c.classList.add('on'); clearTimeout(ctrlsT); if (ms) ctrlsT = setTimeout(() => c.classList.remove('on'), ms); }
+function toggleCtrls() { const c = $('ctrls'); if (c.classList.contains('on') && !c.classList.contains('brief')) { c.classList.remove('on'); return; } showCtrls(0, false); }

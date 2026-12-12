@@ -16,6 +16,14 @@ const enemyOf = (a, b) => a && b && a !== b && (!isTeamMode() || a.team !== b.te
 // ---------- HUD helpers ----------
 function banner(t, c) { $('banner').textContent = t; $('banner').style.color = c || '#fff'; }
 let subT = 0; function sub2(t, c, dur) { $('sub2').textContent = t; $('sub2').style.color = c || '#ffd24a'; subT = dur || 1.8; }
+function popCount(t) { const c = $('count'); c.textContent = t; c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop'); c.classList.toggle('go', t === 'GO'); }
+let kcT = 0, SLOWMO = 0;
+function killConfirm(name, hs, n) {
+  const k = $('kc'); k.innerHTML = `<div class="kcX">${hs ? ic('target', 46) : ic('skull', 46)}</div><div class="kcT"><small>${hs ? 'HEADSHOT' : n >= 2 ? (['', '', 'DOUBLE KILL', 'TRIPLE KILL', 'QUAD KILL'][n] || 'UNSTOPPABLE') : 'ELIMINATED'}</small>${esc(name)}</div>`;
+  k.className = hs ? 'on hs' : 'on'; void k.offsetWidth; clearTimeout(kcT); kcT = setTimeout(() => k.className = '', 1500);
+  const f = $('kflash'); if (!SET.reduceFlash) { f.className = hs ? 'hs' : ''; void f.offsetWidth; f.classList.add('on'); }
+  const h = $('hm'); h.classList.remove('kill'); void h.offsetWidth; h.classList.add('kill'); setTimeout(() => h.classList.remove('kill'), 450);
+}
 function flashHit() { if (SET.reduceFlash) return; $('hit').style.opacity = 1; setTimeout(() => $('hit').style.opacity = 0, 500); }
 function hitMarker(head) { const h = $('hm'); h.style.setProperty('--c', head ? '#ffd24a' : '#fff'); h.style.transition = 'none'; h.style.opacity = 1; h.style.transform = 'scale(1.3)'; requestAnimationFrame(() => { h.style.transition = 'opacity .35s,transform .2s'; h.style.opacity = 0; h.style.transform = 'scale(1)'; }); }
 function feed(k, v, hs, kc, vc, extra) { const d = document.createElement('div'); d.innerHTML = `<b style="color:${kc}">${esc(k)}</b> <span class="kfi">${hs ? '◎ HEADSHOT' : '⌖'}${extra ? ' · ' + extra : ''}</span> <b style="color:${vc}">${esc(v)}</b>`; $('kf').prepend(d); setTimeout(() => d.remove(), 5500); while ($('kf').children.length > 5) $('kf').lastChild.remove(); }
@@ -27,7 +35,8 @@ function scoreCol(k) { if (k[0] === 'T' && isTeamMode()) return TCOL[+k[1]]; ret
 function renderHud() {
   if (!MATCH) return;
   const sc = MATCH.scores; $('score').innerHTML = Object.keys(sc).map(k => `<span style="color:${scoreCol(k)}">${esc(scoreLabel(k))} ${sc[k]}</span>`).join('<i class="sep"></i>');
-  $('ft').textContent = 'First to ' + MATCH.first + (MATCH.ranked ? ' · RANKED' : '');
+  { const al = [...ACT.values()].filter(a => a.alive), myT = meAct() ? scoreKey(meAct()) : null, foes = al.filter(a => scoreKey(a) !== myT).length;
+    $('ft').innerHTML = `Last one standing wins the round · First to ${MATCH.first} wins${MATCH.ranked ? ' · RANKED' : ''}${foes ? `<span class="alive">${foes} enem${foes === 1 ? 'y' : 'ies'} left</span>` : ''}`; }
   const rows = [...ACT.values()].map(a => [a, MATCH.kills[a.id] || 0]).sort((x, y) => y[1] - x[1]);
   $('lb').innerHTML = '<b>Eliminations</b>' + rows.map(([a, k]) => `<div style="opacity:${a.alive ? 1 : .45}"><span style="color:${colOf(a)}">■</span> ${esc(a.id === MYID ? (a.name + ' (you)') : a.name)} — ${k}</div>`).join('');
   $('evts').innerHTML = EVS.map(e => `<div class="evb"><span>${EVENTS[e].ic}</span>${EVENTS[e].n}</div>`).join('');
@@ -122,7 +131,7 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => { keys[e.code] = false; });
 cv.addEventListener('click', () => { if (inMatch() && !locked && $('pause').style.display === 'none' && !$('setOv').classList.contains('on')) lock(); });
 addEventListener('beforeunload', e => { if (inMatch() || (typeof N !== 'undefined' && N.ref)) { e.preventDefault(); e.returnValue = ''; } });
-function trySlide() { if (state === 'play' && P.alive && P.ground && P.sprint && P.slideCd <= 0 && P.slideT <= 0) { const sp = Math.hypot(P.vx, P.vz); if (sp < 4) return; P.slideT = .85; P.slideCd = 1.1; const k = 12.5 / sp; P.vx *= k; P.vz *= k; P.sprint = false; sfx('slide'); } }
+function trySlide() { if (state === 'play' && P.alive && P.ground && P.slideCd <= 0 && P.slideT <= 0 && ads < .5) { const sp = Math.hypot(P.vx, P.vz); if (sp < 3.6) return; P.slideT = .85; P.slideCd = 1.1; const k = 12.5 / sp; P.vx *= k; P.vz *= k; P.sprint = false; sfx('slide'); } }
 
 // ---------- shooting ----------
 function spread() {
@@ -202,17 +211,18 @@ function myKill(hs, flags) {
   streak++; reward(hs ? 'hs' : 'kill'); { const [c, x] = REW[hs ? 'hs' : 'kill'], m = botMult(); popReward(Math.round(c * m), Math.round(x * m)); }
   if (MATCH.online) { addStat('kills', 1); if (hs) addStat('hs', 1); }
   challenge('kills', 1); if (hs) challenge('hs', 1); if (flags && flags.slide) challenge('slidek', 1); if (flags && flags.dist >= 60) challenge('longk', 1);
-  if (streak >= 2) { const t = ['', '', 'DOUBLE KILL', 'TRIPLE KILL', 'QUAD KILL', 'UNSTOPPABLE'][Math.min(streak, 5)]; setTimeout(() => { sub2(t); sfx('streak'); }, 350); } else if (hs) sub2('HEADSHOT');
+  if (streak >= 2) setTimeout(() => sfx('streak'), 350);
 }
 function popReward(c, x) { const d = document.createElement('div'); d.className = 'pop'; d.innerHTML = `${c ? ic('coin', 18) + ' +' + c : ''} <span>${ic('star', 16)} +${x} XP</span>`; $('hud').appendChild(d); setTimeout(() => d.remove(), 1500); }
 function myDeath() { if (MATCH.online) addStat('deaths', 1); streak = 0; P.alive = false; aimHeld = false; deathT = 0; specId = null; flashHit(); sfx('death'); }
 function onKillShown(kId, vId, hs, flags) {
   const k = ACT.get(kId), v = ACT.get(vId); if (v) { v.alive = false; if (v.mesh) { setDead(v.mesh, true); v.mesh.userData.glint.visible = false; } }
   MATCH.kills[kId] = (MATCH.kills[kId] || 0) + 1;
+  if (state === 'play' && new Set([...ACT.values()].filter(a => a.alive).map(scoreKey)).size <= 1) { SLOWMO = 1.1; sub2('FINAL KILL', '#ffd24a', 1.6); $('hud').classList.add('slowmo'); setTimeout(() => $('hud').classList.remove('slowmo'), 1300); }
   const dist = k && v ? Math.round(Math.hypot(k.x - v.x, k.z - v.z)) : 0;
   feed(k ? (kId === MYID ? k.name + ' (you)' : k.name) : '?', v ? (vId === MYID ? v.name + ' (you)' : v.name) : '?', hs, colOf(k), colOf(v), dist + 'm');
   if (vId === MYID) { myDeath(); if (k) killerPos = new THREE.Vector3(k.x, (k.y || 0) + 1.6, k.z); banner('SNIPED BY ' + (k ? k.name : '?').toUpperCase(), '#ff6b5b'); }
-  else if (kId === MYID) { sfx('kill'); myKill(hs, flags); banner('ELIMINATED ' + (v ? v.name : '?').toUpperCase(), '#7fe08a'); setTimeout(() => { if (state === 'play' && P.alive) banner(''); }, 1300); }
+  else if (kId === MYID) { sfx('kill', hs ? 2 : 1); killConfirm(v ? v.name : '?', hs, streak + 1); if (SET.shake) P.dip -= .025; myKill(hs, flags);  }
   renderHud();
 }
 
@@ -245,6 +255,10 @@ function placeAll(spawns) {
 function teamHint() { if (!MATCH || !MATCH.teamMode || EVS.length && $('banner').textContent) return; const me = meAct(); if (me) banner('YOU ARE ' + TNAME[me.team] + ' TEAM', TCOL[me.team]); }
 function startCount() { roundClock = 0; pingT = 0; state = 'count'; countT = 3; lastBeep = 4; killerPos = null; P.vy = 0; P.lean = 0; leanLatch = 0; dblShot = 0; boltMax = BOLT; boltT = 0; specId = null; specFirst = false; banner(''); }
 function roundIntro(chgMap, newEv) {
+  // match point: someone is one round from winning
+  const mp = Object.keys(MATCH.scores).filter(k => MATCH.scores[k] === MATCH.first - 1);
+  if (mp.length && !newEv) { const me = meAct(), mine = me && mp.includes(scoreKey(me)); banner(mp.length > 1 ? 'MATCH POINT — EVERYONE' : mine ? 'MATCH POINT — WIN THIS ONE!' : 'MATCH POINT — ' + scoreLabel(mp[0]).toUpperCase(), mine ? '#7fe08a' : '#ff8a6a'); setTimeout(() => sfx('event'), 200); }
+  else if (MATCH.round === 1 && !newEv) banner(MATCH.teamMode ? 'TAKE OUT THE OTHER TEAM' : 'LAST ONE STANDING WINS', '#fff');
   const t = [chgMap ? 'MAP: ' + MP.n.toUpperCase() : '', ...EVS.map(e => EVENTS[e].d)].filter(Boolean).join('  ·  ');
   if (t) sub2(t, newEv ? '#fff' : '#ffd24a', 3.4);
   if (newEv && EVS.length) { banner((EVS.length > 1 ? 'EVENTS: ' : 'EVENT: ') + EVS.map(e => EVENTS[e].n).join(' + '), '#ffd24a'); sfx('event'); }
@@ -257,10 +271,10 @@ function beginMatch(cfg) {
   hideAllOverlays(); $('hud').style.display = 'block'; $('lobbyUI').style.display = 'none'; state = 'count';
   goFullscreen().then(() => lock()); lock(); ambience(MP && MP.amb);
   let seen = 0; try { seen = +localStorage.getItem('sf2tut') || 0; localStorage.setItem('sf2tut', seen + 1); } catch (e) { }
-  if (seen < 2) { $('ctrls').style.display = 'none'; toggleCtrls(); setTimeout(() => { $('ctrls').style.display = 'none'; }, 12000); sub2('WASD move · Tab sprint · Shift scope · Click fire · H controls', '#fff', 6); }
+  showCtrls(seen < 3 ? 11000 : 6000, seen >= 3);
 }
 function endMatchCleanup() {
-  state = 'menu'; clearActors(); MATCH = null; EVS = []; cv.style.filter = ''; applyEvents([]); $('hud').style.display = 'none'; aimHeld = false;
+  $('ctrls').classList.remove('on'); state = 'menu'; clearActors(); MATCH = null; EVS = []; cv.style.filter = ''; applyEvents([]); $('hud').style.display = 'none'; aimHeld = false;
   try { document.exitPointerLock(); } catch (e) { } exitFullscreen(); ambience(null); $('count').textContent = ''; banner(''); $('sub2').textContent = '';
 }
 
@@ -404,6 +418,8 @@ function showResults(won, extra) {
   if (MATCH.online) { addStat('matches', 1); if (won) addStat('wins', 1); }
   const rows = [...ACT.values()].map(a => [a, MATCH.kills[a.id] || 0]).sort((x, y) => y[1] - x[1]);
   $('resTitle').textContent = won ? 'VICTORY' : 'DEFEAT'; $('resTitle').style.color = won ? '#7fe08a' : '#ff6b5b';
+  document.querySelectorAll('.confetti').forEach(c => c.remove());
+  if (won && !SET.reduceFlash) { const box = document.createElement('div'); box.className = 'confetti'; const cols = ['#ffe14a', '#ff7a1a', '#3d8bff', '#7fe08a', '#ff5ab0', '#fff']; box.innerHTML = Array.from({ length: 70 }, () => `<i style="left:${Math.random() * 100}%;background:${cols[Math.floor(Math.random() * cols.length)]};animation-delay:${(Math.random() * .8).toFixed(2)}s;animation-duration:${(2.2 + Math.random() * 1.6).toFixed(2)}s;--dx:${(Math.random() * 200 - 100).toFixed(0)}px;--r:${(Math.random() * 900).toFixed(0)}deg"></i>`).join(''); $('results').appendChild(box); setTimeout(() => box.remove(), 4500); }
   const sc = Object.keys(MATCH.scores).map(k => `<span style="color:${scoreCol(k)}">${esc(scoreLabel(k))} ${MATCH.scores[k]}</span>`).join(' · ');
   $('resBody').innerHTML = `<div class="rsc">${sc}</div>${extra || ''}<div class="lbl">Eliminations</div>` + rows.map(([a, k]) => `<div class="rrow"><span style="color:${colOf(a)}">${esc(a.name)}${a.id === MYID ? ' (you)' : ''}</span><b>${k}</b></div>`).join('') + `<div class="rew">${ic('coin', 18)} +${Math.round((won ? REW.win[0] : REW.loss[0]) * botMult())} match bonus · ${ic('star', 18)} XP added to your battle pass</div>`;
   $('resBack').textContent = MATCH.online && !MATCH.ranked ? 'Back to party' : 'Back to lobby';
@@ -418,7 +434,7 @@ function resultsDone() {
 let netT = 0;
 function gameFrame(dt) {
   const active = state === 'play' && locked && P.alive;
-  // --- stamina + sprint (Tab, ~3 seconds) ---
+  // --- stamina + sprint (F by default, ~3 seconds) ---
   const fwd = keyDown('fwd'), mvKeys = fwd || keyDown('back') || keyDown('left') || keyDown('right');
   if (SET.sprintMode === 'hold') P.sprint = keyDown('sprint') && (P.stam > .02 || hasEv('stamina')) && (P.sprint || P.stam > .15 || hasEv('stamina'));
   if (!fwd || ads > .3 || !active || P.slideT > 0) P.sprint = false;
@@ -508,7 +524,7 @@ function gameFrame(dt) {
     if (!MATCH.online && roundClock >= ROUND_T) { state = 'between'; between = 2.8; aimHeld = false; banner("TIME'S UP — NO WINNER", '#cfd6df'); renderHud(); }
   } else setTimer(-1);
   // --- countdown / rounds ---
-  if (state === 'count') { countT -= dt; const n = Math.ceil(countT); if (n !== lastBeep && n > 0) { lastBeep = n; sfx('beep', 1); $('count').textContent = n; } if (countT <= 0) { state = 'play'; sfx('beep', 2); banner(''); $('count').textContent = 'GO'; setTimeout(() => { if ($('count').textContent === 'GO') $('count').textContent = ''; }, 600); } }
+  if (state === 'count') { countT -= dt; const n = Math.ceil(countT); if (n !== lastBeep && n > 0) { lastBeep = n; sfx('beep', 1); popCount(n); } if (countT <= 0) { state = 'play'; sfx('beep', 2); banner(''); popCount('GO'); setTimeout(() => { if ($('count').textContent === 'GO') $('count').textContent = ''; }, 600); } }
   else if (state !== 'play' && $('count').textContent !== 'GO') $('count').textContent = '';
   // --- actors ---
   if (!MATCH.online) { if (state === 'play') for (const a of ACT.values()) if (a.bot) botStep(a, dt); if (state === 'between') { between -= dt; if (between <= 0) localAfterRound(); } }

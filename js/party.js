@@ -136,7 +136,9 @@ function hostSweep() {
 // ---------- host: lobby ----------
 function addPlayer(id, n, look) { N.players[id] = Object.assign(N.players[id] || {}, { n: cleanName(n), look: cleanLook(look), ready: false, team: 0, joined: Date.now() }); if (!N.order.includes(id)) N.order.push(id); if (!N.inMatch) autoTeams(); }
 function autoTeams() { const tm = teamSizes(); if (!tm) { N.order.forEach((id, i) => { N.players[id].team = i; }); return; } const cnt = [0, 0]; for (const id of N.order) { const p = N.players[id]; if (p.team !== 0 && p.team !== 1) p.team = 0; cnt[p.team]++; } for (const id of N.order.slice().reverse()) { const p = N.players[id]; if (cnt[p.team] > tm[p.team] && cnt[1 - p.team] < tm[1 - p.team]) { cnt[p.team]--; p.team = 1 - p.team; cnt[p.team]++; } } }
-function teamSizes(cfg) { cfg = cfg || N.cfg; const m = MODES[cfg.mode]; if (!m) return null; if (m.custom) return [cfg.ta, cfg.tb]; return m.teams || null; }
+function teamSizes(cfg) { cfg = cfg || N.cfg; const m = MODES[cfg.mode]; if (!m || cfg.mode === 'ffa') return null; const t = m.teams || [cfg.ta, cfg.tb]; return fitTeams(t[0], t[1], N.order.length); }
+// move a player to the other team; if that team is already full, the last player there swaps back
+function moveTeam(id) { const tm = teamSizes(), p = N.players[id]; if (!tm || !p) return; p.team = 1 - p.team; const on = N.order.filter(i => N.players[i].team === p.team); if (on.length > tm[p.team]) { const back = on.filter(i => i !== id).pop(); if (back) N.players[back].team = 1 - p.team; } }
 function lobbyPayload() { return { t: 'lobby', host: UID, cfg: N.cfg, order: N.order, players: Object.fromEntries(N.order.map(id => [id, { n: N.players[id].n, look: N.players[id].look, ready: !!N.players[id].ready, team: N.players[id].team }])), inMatch: N.inMatch }; }
 function canStart() {
   const n = N.order.length, tm = teamSizes(); if (n < 2) return 'Need at least 2 players.';
@@ -145,13 +147,13 @@ function canStart() {
   if (notReady.length) return 'Waiting for ' + notReady.join(', ') + ' to ready up.';
   return '';
 }
-function hostSetCfg(patch) { if (!N.host) return; Object.assign(N.cfg, patch); N.cfg.ta = clamp(N.cfg.ta | 0, 1, 4); N.cfg.tb = clamp(N.cfg.tb | 0, 1, 4); N.cfg.first = clamp(N.cfg.first | 0, 1, 10); autoTeams(); broadcast(lobbyPayload()); }
-function hostSwapTeam(id) { if (!N.host || !N.players[id] || !teamSizes()) return; N.players[id].team = 1 - N.players[id].team; broadcast(lobbyPayload()); }
+function hostSetCfg(patch) { if (!N.host) return; Object.assign(N.cfg, patch); N.cfg.ta = clamp(N.cfg.ta | 0, 1, MAX_TEAM); N.cfg.tb = clamp(N.cfg.tb | 0, 1, MAX_TEAM); N.cfg.first = clamp(N.cfg.first | 0, 1, 10); autoTeams(); broadcast(lobbyPayload()); }
+function hostSwapTeam(id) { if (!N.host || !N.players[id] || !teamSizes()) return; moveTeam(id); broadcast(lobbyPayload()); }
 function hostKick(id) { if (!N.host || id === UID || !N.players[id]) return; sendTo(id, { t: 'kick', why: 'You were removed from the party by the leader.' }); dropPlayer(id, 'kicked'); N.ref.child('members/' + id).remove().catch(() => { }); }
 function dropPlayer(id, why) {
   if (!N.players[id]) return; delete N.players[id]; N.order = N.order.filter(x => x !== id); delete N.alive[id]; N.ref.child('pos/' + id).remove().catch(() => { });
   if (N.inMatch) { broadcast({ t: 'left', id }); const tm = teamSizes(); const teamsLeft = new Set(N.order.map(i => tm ? N.players[i].team : i)); if (N.order.length < 2 || teamsLeft.size < 2) { N.inMatch = false; broadcast({ t: 'end', scores: N.scores, kills: N.kills, why: 'Not enough players left.', w: N.order.length ? scoreKeyId(N.order[0]) : null }); broadcast(lobbyPayload()); } else hostCheckRound(); }
-  else broadcast(lobbyPayload());
+  else { autoTeams(); broadcast(lobbyPayload()); }
   void why;
 }
 function hostStart() {
@@ -226,7 +228,7 @@ function hostHandle(from, m) {
   if (m.t === 'hello' || m.t === 'look') verifyLook(from);
   if (m.t === 'ready') { p.ready = !!m.v; broadcast(lobbyPayload()); return; }
   if (m.t === 'look') { p.look = cleanLook(m.look); broadcast(lobbyPayload()); return; }
-  if (m.t === 'team') { if (!N.inMatch && teamSizes()) { p.team = 1 - p.team; broadcast(lobbyPayload()); } return; }
+  if (m.t === 'team') { if (!N.inMatch && teamSizes()) { moveTeam(from); broadcast(lobbyPayload()); } return; }
   if (m.t === 'chat') { const s = String(m.s || '').slice(0, 80).trim(); if (!s) return; const now = Date.now(); if (now - (p.lastChat || 0) < 700) return; p.lastChat = now; broadcast({ t: 'chat', from, n: p.n, s }); return; }
   if (m.t === 'shot' && Array.isArray(m.a) && Array.isArray(m.b) && m.a.length === 3 && m.b.length === 3) {
     if (!N.inMatch || !N.alive[from]) return; N.shots = N.shots || {}; const prev = N.shots[from]; const minGap = N.evs.includes('double') || N.evs.includes('rapid') ? 180 : 1000;
@@ -326,7 +328,7 @@ async function enterQueue() {
     const myRp = PROF.rk.rp || 0; others.sort((a, b) => Math.abs((v[a].rp || 0) - myRp) - Math.abs((v[b].rp || 0) - myRp));
     const opp = others[0]; if (UID > opp) return;
     Q.on = false; leaveQueue(true);
-    const ok = await createParty({ mode: '1v1', first: 5, ev: 'off', tags: false, map: 'rotate' }); if (!ok) return; N.ranked = true;
+    const ok = await createParty({ mode: 'teams', ta: 1, tb: 1, first: 5, ev: 'off', tags: false, map: 'rotate' }); if (!ok) return; N.ranked = true;
     db.ref('queue/' + opp + '/match').set(N.code).catch(() => { });
     renderParty();
   };
