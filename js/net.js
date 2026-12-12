@@ -90,11 +90,17 @@ async function loadProfile(user) {
   if (!v) {
     // first time: start fresh, carry over coins + sniper skins from the old v1 save on this device
     let old = null; try { old = JSON.parse(localStorage.getItem('sniperFun') || 'null'); } catch (e) { }
-    const first = (user.displayName || '').split(' ')[0].replace(/[^A-Za-z0-9_ ]/g, '').slice(0, 14);
-    v = newProfile((old && old.name) || first || 'Player');
+    const clean = n => { n = String(n || '').replace(/[^A-Za-z0-9_ ]/g, '').trim().slice(0, 14).trim(); return n.length >= 2 ? n : ''; };
+    const first = clean((user.displayName || '').split(' ')[0]) || clean(user.displayName) || clean((user.email || '').split('@')[0]);
+    v = newProfile(clean(old && old.name) || first || 'Player');
     if (old) { v.coins = Math.min(1500, Math.max(300, old.coins | 0)); for (const id of (old.owned || [])) if (ITEMS['g_' + id]) v.owned['g_' + id] = 1; if (old.eq && ITEMS['g_' + old.eq]) v.eq.g = old.eq; }
     const w = Object.assign({}, v, { t: TS(), ct: 0 }); w.stats = Object.assign({}, v.stats, { st: 0 });
-    await ref.set(w); v.isNew = true;
+    try { await ref.set(w); }
+    catch (e) { // old save data didn't pass the server checks: start completely fresh instead
+      console.warn('profile create failed, retrying clean', e); v = newProfile(first || 'Player');
+      const w2 = Object.assign({}, v, { t: TS(), ct: 0 }); w2.stats = Object.assign({}, v.stats, { st: 0 }); await ref.set(w2);
+    }
+    v.isNew = true;
   }
   PROF = Object.assign(newProfile(v.name), v); PROF.stats = Object.assign(newProfile().stats, v.stats || {}); PROF.rk = Object.assign(newProfile().rk, v.rk || {});
   PROF.pass = Object.assign(newProfile().pass, v.pass || {}); PROF.daily = Object.assign(newProfile().daily, v.daily || {}); PROF.owned = Object.assign({ c_ray: 1, c_mia: 1, h_none: 1, h_cap: 1, g_field: 1 }, v.owned || {}); for (const k in PROF.owned) if (!ITEMS[k]) delete PROF.owned[k];
